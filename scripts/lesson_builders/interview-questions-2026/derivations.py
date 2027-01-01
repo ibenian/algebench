@@ -17,6 +17,7 @@ import min_window
 import number_of_islands
 import rate_limiter
 import serialize_tree
+import subarray_sum
 import word_break
 import word_ladder
 
@@ -112,6 +113,8 @@ def code_derivations():
     iv, iv_gaps, iv_insert, iv_keep, iv_rooms, iv_sweep, iv_daily = (top_code(source, name) for source, name in (
         (intervals.SOURCE, 'merge'), (intervals.GAPS_SOURCE, 'free_times'), (intervals.INSERT_SOURCE, 'insert'), (intervals.KEEP_SOURCE, 'erase_overlaps'),
         (intervals.ROOMS_SOURCE, 'min_rooms'), (intervals.SWEEP_SOURCE, 'min_rooms_sweep'), (intervals.DAILY_SOURCE, 'servers_daily')))
+    ss_pairs, ss_map, ss_longest, ss_divisible = (top_code(source, name) for source, name in (
+        (subarray_sum.PAIRS_SOURCE, 'subarray_sum_pairs'), (subarray_sum.SOURCE, 'subarray_sum'), (subarray_sum.LONGEST_SOURCE, 'longest_sum_k'), (subarray_sum.DIVISIBLE_SOURCE, 'subarrays_div_by_k')))
     mk_chain, mk, mk_pairs, mk_runs = (top_code(source, name) for source, name in (
         (merge_lists.CHAIN_SOURCE, 'merge_one_by_one'), (merge_lists.SOURCE, 'merge_k_lists'), (merge_lists.PAIRS_SOURCE, 'merge_pairs'), (merge_lists.RUNS_SOURCE, 'merge_runs')))
     islands_queue = top_code(number_of_islands.BFS_SOURCE, 'num_islands_bfs')
@@ -743,6 +746,84 @@ def code_derivations():
                 step('read-in-blocks', 'Read a block at a time', 'One read per value would be slow. read_blocks, a function beside this one, reads a block of each run and hands it out value by value; it reads again only when the block is used up. next(reader, None) takes the place of node.next.'),
                 step('give-it-out', 'Give the answer out, too', 'The answer is as big as all the runs together, so it cannot be collected either. yield hands out each value as soon as it is known.'),
                 step('write-it', 'Write it as a generator', 'There are no nodes to carry, so an entry is (value, run). Memory holds one block of each run and the heap: k · size values.', code=mk_runs),
+            ],
+        },
+        {
+            'id': 'ss-sums-to-pairs', 'title': 'Add up once, then subtract', 'intent': 'alternative',
+            'from': {'file': 'ss-brute', 'function': 'subarray_sum_brute'}, 'to': {'file': 'ss-pairs', 'function': 'subarray_sum_pairs'},
+            'description': 'The brute force adds the same numbers again for every start. Add them up once from the left, and any subarray is the difference of two of these prefix sums. It is still O(n²), but the question is now about pairs of values in a list.',
+            'concepts': ['dsa.prefix-sum', 'dsa.subarray-sum-k'],
+            'steps': [
+                step('same-numbers', 'Find the repeated work', 'Which additions does start 1 do that start 0 has done already?', leap=leap(
+                    'All of them. Start 0 added every number once; each later start adds most of them again.',
+                    'The sums from start 1 are the sums from start 0, each smaller by nums[0].',
+                    'Write the sums from start 0 and from start 1 under each other. How do they differ?',
+                    'The learner sees that the two rows differ by nums[0] everywhere.',
+                    'the sums of the first two starts', 'brute-force', 'subarray-sum-k')),
+                step('difference', 'Get a sum by subtracting', 'You know the sum of the first 5 numbers and of the first 1. What is the sum of the ones between?', leap=leap(
+                    'The difference. What lies before the start is in both sums and cancels.',
+                    'So with the sums of the first 0, 1, 2, ... n numbers, every subarray is one subtraction: prefix[j] - prefix[i] is the sum of nums[i:j].',
+                    'How do you get the distance between two towns from their distances to your home, all on one road?',
+                    'The learner says subtract, and points at the numbers that cancel.',
+                    'the two gold prefix sums and the numbers between', 'insight', 'subarray-sum-k')),
+                step('the-zero', 'Put the 0 in front', 'A subarray that starts at index 0 has nothing before it. So the list needs the sum of no numbers, 0, as its first entry.'),
+                step('write-it', 'Compare every pair', 'Build prefix, then test prefix[j] - prefix[i] for every i before j.', code=ss_pairs),
+            ],
+        },
+        {
+            'id': 'ss-pairs-to-map', 'title': 'Look it up, do not search', 'intent': 'optimize',
+            'from': {'file': 'ss-pairs', 'function': 'subarray_sum_pairs'}, 'to': {'file': 'ss', 'function': 'subarray_sum'},
+            'description': 'For a given j the inner loop looks for one known value, prefix[j] - k, among the earlier prefix sums, and counts how often it is there. A map from value to count answers that in one step: O(n) in all.',
+            'concepts': ['dsa.subarray-sum-k', 'dsa.hash-map-lookup', 'dsa.prefix-sum'],
+            'steps': [
+                step('known-value', 'Say what the inner loop looks for', 'prefix[j] and k are known before the inner loop starts. Solve prefix[j] - prefix[i] == k for prefix[i].', leap=leap(
+                    'prefix[i] has to be prefix[j] - k. The loop searches a list for a value it already knows.',
+                    'Only one thing in the test changes inside the loop. Bring it to one side alone, and the other side is a fixed number.',
+                    'You stand at prefix sum 4 and k is 3. Which earlier value do you need?',
+                    'The learner says 1, and then prefix[j] - k.',
+                    'the gold cell and the teal ones', 'pairs', 'subarray-sum-k')),
+                step('how-often', 'Keep counts by value', 'The places i do not matter for the answer. What is enough to know about the earlier prefix sums?', leap=leap(
+                    'How often each value came up. So keep a map from prefix sum to count, and add the count of prefix - k.',
+                    'Every earlier place with that value starts another subarray. A set would say only that there is one; with negative numbers the same prefix sum can come up several times.',
+                    'At the fourth number the value 0 is there twice. How much must count go up?',
+                    'The learner says by 2, and that a set would lose one.',
+                    'the entry for 0 in seen', 'optimal', 'subarray-sum-k')),
+                step('one-pass', 'Fill it on the way', 'Only earlier places count, and those are the ones already passed. So the map can be filled in the same pass, and of the prefix list only the last value is needed.'),
+                step('order', 'Look first, then write', 'With k = 0 the value looked for is prefix itself. Written down before the look-up, it would find itself and count an empty subarray.'),
+                step('write-it', 'Write the one pass', 'The 0 in front of the list becomes the first entry of the map: {0: 1}.', code=ss_map),
+            ],
+        },
+        {
+            'id': 'ss-count-to-longest', 'title': 'From how often to where', 'intent': 'alternative',
+            'from': {'file': 'ss', 'function': 'subarray_sum'}, 'to': {'file': 'ss-longest', 'function': 'longest_sum_k'},
+            'description': 'The longest subarray with sum k, not how many there are. The pass and the look-up stay the same; what changes is what the map keeps for each prefix sum: the first place where it came up.',
+            'concepts': ['dsa.longest-subarray-sum-k', 'dsa.hash-map-lookup'],
+            'steps': [
+                step('what-to-keep', 'Change what the map keeps', 'A length needs a start. Which start, when a prefix sum came up at several places?', leap=leap(
+                    'The first. The end is fixed, so the earliest start gives the longest subarray, and every later one can be forgotten.',
+                    'For a fixed end n the length is n minus the start. Two starts with the same prefix sum give the same sum, so only the length tells them apart.',
+                    '0 came up after no numbers and again after three. From which would you start?',
+                    'The learner picks the first and says why no later one can win, for this end or any other.',
+                    'the entry for 0 in first', 'longest', 'subarray-sum-k')),
+                step('write-once', 'Write an entry only once', 'setdefault leaves an entry that is there already. The sum of no numbers came up after 0 numbers, so the map starts as {0: 0}.'),
+                step('write-it', 'Write it', 'Count the numbers read from 1, and keep the largest n - first[prefix - k].', code=ss_longest),
+            ],
+        },
+        {
+            'id': 'ss-sum-to-remainder', 'title': 'Any multiple of k', 'intent': 'generalize',
+            'from': {'file': 'ss', 'function': 'subarray_sum'}, 'to': {'file': 'ss-divisible', 'function': 'subarrays_div_by_k'},
+            'description': 'The sum no longer has to be k itself, but any multiple of it. There are many values to look for, yet all of them leave the same remainder: count remainders in place of sums.',
+            'concepts': ['dsa.subarray-sum-divisible-k', 'dsa.equal-remainders', 'dsa.prefix-sum'],
+            'steps': [
+                step('many-values', 'See what has to be looked up', 'With prefix sum 9 and k = 5, which earlier values would do? 9, 4, -1, 14, ... What do they have in common?', leap=leap(
+                    'They all leave remainder 4, the same as 9. So two prefix sums fit exactly when their remainders are equal.',
+                    'Write both as a multiple of k and a remainder. In the difference the multiples stay multiples of k, so what is left is the difference of the remainders, and that is a multiple of k only when it is 0.',
+                    'Divide 9, 4, 14 and -1 by 5. What is left each time?',
+                    'The learner says 4 every time, and that the size of the number does not matter.',
+                    'the teal cells with the same number', 'divisible', 'subarray-sum-k')),
+                step('new-key', 'Use the remainder as the key', 'seen now counts remainders. Nothing is subtracted for the look-up: the value looked for is the remainder itself.'),
+                step('keep-it-small', 'Keep only the remainder', 'The remainder after the next number depends only on the remainder so far, so the prefix sum need not be kept. The map has at most k entries.'),
+                step('write-it', 'Write it', 'The sum of no numbers leaves remainder 0, so the map starts as {0: 1}, as before.', code=ss_divisible),
             ],
         },
         {

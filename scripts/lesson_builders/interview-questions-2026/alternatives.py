@@ -222,6 +222,26 @@ GROUPS = {
              'when': 'When all the lists are in memory; it needs only the merge of two.'},
         ],
     }],
+    'ss-brute': [{
+        'id': 'subarray-sum', 'title': 'Count the subarrays with sum k',
+        'prompt': 'Compare how each finds the starts that fit an end: trying them all, subtracting every earlier prefix sum, '
+                  'moving the left end of a window, or looking one value up; what each keeps; and what each takes for granted '
+                  'about the numbers.',
+        'members': [
+            {'function': 'subarray_sum_brute', 'label': 'Every start, every end',
+             'approach': 'Keeps a running sum from each start and compares it with k at every end. O(n²) time, O(1) space.',
+             'when': 'To say first in an interview; it needs no extra memory.'},
+            {'file': 'ss-pairs', 'function': 'subarray_sum_pairs', 'label': 'Pairs of prefix sums',
+             'approach': 'Adds up once, then subtracts every earlier prefix sum from each one. O(n²) time, O(n) space.',
+             'when': 'As the step to the map: it shows that the inner loop is a search.'},
+            {'file': 'ss', 'function': 'subarray_sum', 'label': 'One pass and a map',
+             'approach': 'Counts how often each prefix sum came up and adds the count of prefix - k. O(n) time and space.',
+             'when': 'The answer expected: right for negative numbers and zeros too.'},
+            {'file': 'ss-window', 'function': 'subarray_sum_window', 'label': 'A window, positive numbers only',
+             'approach': 'Takes numbers on the right, drops them on the left while the sum is above k. O(n) time, O(1) space.',
+             'when': 'Only when every number is positive; then it needs no map.'},
+        ],
+    }],
     'islands-brute': [{
         'id': 'islands', 'title': 'Count the islands',
         'prompt': 'Compare how each makes sure an island is counted once: searched again from every cell, sunk by '

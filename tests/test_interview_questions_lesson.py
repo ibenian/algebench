@@ -197,7 +197,8 @@ def test_code_derivations_end_on_their_target():
                                              'wb-remember', 'wb-recursion-to-table', 'wb-look-back-less', 'wb-set-to-trie', 'wb-yes-to-sentences',
                                              'mw-starts-to-window', 'mw-one-loop-to-two', 'mw-shortest-to-longest', 'mw-any-to-fixed', 'mw-unique-to-k',
                                              'iv-pairs-to-sorted', 'iv-covered-to-free', 'iv-merge-to-insert', 'iv-start-to-end', 'iv-one-end-to-many', 'iv-heap-to-sweep', 'iv-day-to-daily',
-                                             'mk-sort-to-merge', 'mk-two-heads-to-k', 'mk-chain-to-pairs', 'mk-lists-to-runs'}
+                                             'mk-sort-to-merge', 'mk-two-heads-to-k', 'mk-chain-to-pairs', 'mk-lists-to-runs',
+                                             'ss-sums-to-pairs', 'ss-pairs-to-map', 'ss-count-to-longest', 'ss-sum-to-remainder'}
     for d in derivations:
         _function_code(files[d['from']['file']], d['from']['function'])
         target = _function_code(files[d['to']['file']], d['to']['function'])
@@ -211,7 +212,7 @@ def test_alternatives_groups_name_real_functions():
     files = {f['id']: f['source'] for f in lesson['codeFiles']}
     groups = [(f['id'], g) for f in lesson['codeFiles'] for g in f.get('alternatives') or []]
     assert {g['id'] for _, g in groups} == {'lru', 'course-order', 'rate-limit', 'word-ladder', 'islands', 'tree-codec', 'word-break', 'min-window', 'longest-window', 'k-distinct', 'anagrams',
-                                         'merge-intervals', 'meeting-rooms', 'merge-k'}
+                                         'merge-intervals', 'meeting-rooms', 'merge-k', 'subarray-sum'}
     for owner, g in groups:
         assert len(g['members']) >= 2, g['id']
         for m in g['members']:
@@ -420,11 +421,36 @@ def test_merging_runs_holds_one_block_of_each():
     assert given == 300
 
 
+def test_subarray_sum_versions_agree_on_every_short_list():
+    from itertools import product
+    ss = load('subarray_sum')
+    brute, pairs, one_pass, window, longest, divisible = (ss.function(source, name) for source, name in (
+        (ss.BRUTE_SOURCE, 'subarray_sum_brute'), (ss.PAIRS_SOURCE, 'subarray_sum_pairs'), (ss.SOURCE, 'subarray_sum'), (ss.WINDOW_SOURCE, 'subarray_sum_window'),
+        (ss.LONGEST_SOURCE, 'longest_sum_k'), (ss.DIVISIBLE_SOURCE, 'subarrays_div_by_k')))
+    for n in range(6):
+        for nums in product(range(-2, 4), repeat=n):
+            sums = [(sum(nums[i:j]), j - i) for i in range(n) for j in range(i + 1, n + 1)]
+            for k in range(-3, 5):
+                want = [size for total, size in sums if total == k]
+                assert brute(nums, k) == pairs(nums, k) == one_pass(nums, k) == len(want), (nums, k)
+                assert longest(nums, k) == max(want, default=0), (nums, k)
+                if k > 0:
+                    assert divisible(nums, k) == sum(total % k == 0 for total, _ in sums), (nums, k)
+                    if all(x > 0 for x in nums):
+                        assert window(nums, k) == len(want), (nums, k)
+
+
+def test_every_subarray_sum_run_shows_the_numbers_and_k():
+    scene = next(s for s in build.build()['scenes'] if s['id'] == 'subarray-sum-k')
+    for step in scene['steps'][:-1]:
+        assert {'ss-nums', 'ss-k'} <= {e['id'] for e in step['add']}, step['id']
+
+
 def test_every_algorithm_step_has_its_proof():
     """A step that shows an algorithm says why its rule is right. The exceptions follow no rule of choice: a lock or a
     script around code proved elsewhere, a brute force that tries everything, and an insight its solution step proves."""
     without = {('lru-cache', 'brute-force'), ('lru-cache', 'thread-safe'), ('topological-sort', 'brute-force'), ('word-ladder', 'brute-force'), ('word-ladder', 'insight'),
-               ('word-break', 'insight'), ('sliding-window', 'brute-force'), ('merge-k-lists', 'brute-force'), ('number-of-islands', 'insight'),
+               ('word-break', 'insight'), ('sliding-window', 'brute-force'), ('merge-k-lists', 'brute-force'), ('number-of-islands', 'insight'), ('subarray-sum-k', 'brute-force'),
                ('rate-limiter', 'race'), ('rate-limiter', 'concurrency'), ('rate-limiter', 'distributed')}
     steps = {(scene['id'], step['id']): step for scene in build.build()['scenes'] for step in scene['steps'] if 'codeRef' in step}
     assert {key for key, step in steps.items() if 'proof' not in step} == without

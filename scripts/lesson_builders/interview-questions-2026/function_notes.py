@@ -28,6 +28,7 @@ ROOT, DATA = "The tree's root, or `None` for an empty tree.", 'The string `seria
 TEXT, TREE = 'The tree as one string, its tokens joined by commas.', 'The root of the rebuilt tree, or `None` when it was empty.'
 INTERVALS, MEETINGS = 'Intervals `[start, end]`, in any order.', 'Pairs `(start, end)`, in any order. One may start the moment another ends.'
 ROOMS = 'The number of rooms: the most meetings running at the same moment, `0` when there are none.'
+NUMBERS, TARGET, COUNTED = 'Whole numbers. They may be negative or zero.', 'The sum to look for.', 'How many subarrays sum to `k`, `0` when there are none.'
 HEADS, MERGED_HEAD = 'The heads of the lists. A list may be empty (`None`).', 'The head of the one sorted list, made of the same nodes, or `None` when there are none.'
 LIST_NODE = 'A node of a singly linked list: a value and the node after it.'
 LIST_NODE_INIT = ('Makes a node, the last of its list unless a next one is given.', {'val': 'The value it holds.', 'next': 'The node after it, or `None`.'}, None)
@@ -289,6 +290,14 @@ NOTES = {
         'read_blocks': (None, {'run': 'A sorted run: a file, or anything that gives its values in order.', 'size': 'How many values to read at a time.'}, 'A generator of the values of the run, one at a time.'),
         'merge_runs': (None, {'runs': 'The sorted runs.', 'size': 'How many values of a run to read at a time.'}, 'A generator of all values in sorted order.'),
     },
+    'ss': {'subarray_sum': ('How many subarrays sum to exactly `k`: one pass, with a map of how often each prefix sum came up. $O(n)$.', {'nums': NUMBERS, 'k': TARGET}, COUNTED)},
+    'ss-brute': {'subarray_sum_brute': ('How many subarrays sum to exactly `k`, from every start to every end with a running sum. $O(n^2)$.', {'nums': NUMBERS, 'k': TARGET}, COUNTED)},
+    'ss-window': {'subarray_sum_window': ('How many subarrays sum to exactly `k`, with one window, when all numbers are positive. $O(n)$.',
+                                          {'nums': 'Positive whole numbers. With a zero or a negative number the answer can be wrong.', 'k': 'The sum to look for, at least 1.'}, 'How many subarrays sum to `k`.')},
+    'ss-pairs': {'subarray_sum_pairs': ('How many subarrays sum to exactly `k`, by subtracting every two prefix sums. $O(n^2)$.', {'nums': NUMBERS, 'k': TARGET}, COUNTED)},
+    'ss-longest': {'longest_sum_k': ('The longest subarray that sums to exactly `k`: one pass, with a map of where each prefix sum first came up. $O(n)$.', {'nums': NUMBERS, 'k': TARGET}, 'Its length, `0` when there is none.')},
+    'ss-divisible': {'subarrays_div_by_k': ('How many subarrays have a sum that `k` divides: one pass, with a count of each remainder of the prefix sums. $O(n)$.',
+                                            {'nums': NUMBERS, 'k': 'What the sum has to divide by, at least 1.'}, 'How many such subarrays there are.')},
     'islands': {
         'num_islands': (None, {'grid': GRID + ' It is changed: every island is sunk.'}, ISLANDS),
         'num_islands.sink': (None, {'r': ROW, 'c': COL + ' Off the grid or water, it does nothing.'}, 'Nothing: it changes `grid`.'),

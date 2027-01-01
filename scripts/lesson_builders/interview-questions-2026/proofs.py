@@ -160,6 +160,61 @@ MERGE_LISTS = {
         ('conclusion', 'The memory', r'\text{in memory} \le k \cdot B', 'One block of $B$ values for each of the $k$ runs, those in the heap included', 'It does not depend on $N$. That is the whole point: the file may be of any size.')),
 }
 
+SUBARRAY_SUM = {
+    'negatives': proof(
+        'ss-window-misses', 'The window needs positive numbers', 'counterexample', 'Find what the window takes for granted, then one list in which it is not so.',
+        'With a negative number the window can miss subarrays that sum to $k$',
+        'Show where the reasoning of the window breaks. Ask what it assumes when it does not move left, then let the learner find two starts that fit the same end.',
+        ('step', 'What it takes for granted', r'\text{one start at most for each end}', 'For each end the window tests a single start, `left`', 'With positive numbers a later start always gives a smaller sum, so two starts cannot both give $k$.'),
+        ('counterexample', 'Two starts for one end', r'1 + 2 - 3 + 3 = 3 \quad\text{and}\quad 3 = 3', 'The numbers 1, 2, −3 sum to 0, so leaving them out changes nothing', 'Both subarrays end at index 3. The sum is not above $k$, so `left` does not move, and the shorter one is never looked at.'),
+        ('conclusion', 'No cleverer rule for left helps', r'\text{sum} > k \;\not\Rightarrow\; \text{drop}, \quad \text{sum} < k \;\not\Rightarrow\; \text{keep}', 'A negative number later on can bring a sum above $k$ back down, and dropping a negative number makes the sum larger',
+         'So the sum does not tell which end to move. The start has to be found in another way.')),
+    'insight': proof(
+        'ss-difference', 'A sum is a difference of two prefix sums', 'direct', 'Write both prefix sums out, and cross out what they share.',
+        r'For $i < j$, the numbers from place $i$ to place $j$ sum to $P_j - P_i$, so they sum to $k$ exactly when $P_i = P_j - k$',
+        'Prove it by writing the two sums under each other. Ask what the definition gives for P at 0, and why that case is needed.',
+        ('definition', 'Prefix sums', r'P_j = a_0 + a_1 + \cdots + a_{j-1}, \quad P_0 = 0', 'The sum of the first $j$ numbers; of no numbers it is 0', 'There are $n + 1$ of them for $n$ numbers.'),
+        ('step', 'Subtract', r'P_j - P_i = a_i + a_{i+1} + \cdots + a_{j-1}', r'The first $i$ numbers are in both sums and cancel', 'Nothing is assumed about the signs. With $i = 0$ it gives the subarrays that start at the beginning.'),
+        ('conclusion', 'Solve for the earlier one', r'P_j - P_i = k \iff P_i = P_j - k', 'Only $P_i$ is unknown once the end $j$ is fixed', 'A question about a stretch of numbers has become a question about one value.')),
+    'pairs': proof(
+        'ss-pairs-once', 'Each subarray is one pair', 'direct', 'Match the subarrays with the pairs of places, one to one.',
+        'Counting the pairs $i < j$ with $P_j - P_i = k$ counts every subarray with sum $k$ once',
+        'Prove that nothing is missed and nothing is counted twice. Ask for the pair of a given subarray, and for the subarray of a given pair.',
+        ('step', 'From a subarray to a pair', r'\text{nums}[i:j] \mapsto (i, j), \quad 0 \le i < j \le n', 'A subarray that is not empty has one place before its first number and one after its last', 'Two different subarrays differ in one of these places, even when they hold the same numbers.'),
+        ('step', 'And back', r'(i, j) \mapsto \text{nums}[i:j]', 'Each pair with $i < j$ encloses at least one number', r'So there are as many as pairs: $\frac{n(n+1)}{2}$.'),
+        ('conclusion', 'The count is right', r'\#\{(i, j) : i < j,\; P_j - P_i = k\}', 'By the insight, the test is true exactly when that subarray sums to $k$', 'The loops go through each pair once.')),
+    'optimal': proof(
+        'ss-map-correct', 'The map counts every start once', 'invariant', 'Say what the map holds just before each look-up; the rest follows.',
+        'After number $j$, `count` is the number of subarrays with sum $k$ that end at or before it',
+        'Prove the loop invariant. Have the learner say what seen holds before the look-up, and then why the order of look-up and update matters. Use k = 0 to test the order.',
+        ('definition', 'Before number j', r'\text{seen}[v] = \#\{\, i < j : P_i = v \,\}', 'It holds all earlier prefix sums with how often each came up. At the start that is only $P_0 = 0$, once', r'This is why the map starts as `{0: 1}`.'),
+        ('step', 'The look-up', r'\text{seen}[P_j - k] = \#\{\, i < j : P_j - P_i = k \,\}', 'By the insight, each of these $i$ starts one subarray that ends at $j$ and sums to $k$, and there are no others', 'If the value came up twice, there are two subarrays. A set would count one.'),
+        ('step', 'Then the update', r'\text{seen}[P_j] \to \text{seen}[P_j] + 1', 'Now the map is right for the next number', r'Done first, it would let $i = j$ in. With $k = 0$ that counts an empty subarray at each number.'),
+        ('conclusion', 'At the end', r'\text{count} = \sum_{j=1}^{n} \#\{\, i < j : P_j - P_i = k \,\}', 'Every subarray ends at one $j$, so it is counted once', 'One look-up and one update for each number: $O(n)$ on average.')),
+    'positives': proof(
+        'ss-window-right', 'Why the window is right for positive numbers', 'invariant', 'Show that a start once dropped can never fit again.',
+        r'If all numbers are positive and $k \ge 1$, the window finds every subarray with sum $k$',
+        'Prove that left never has to go back. Ask what each new number does to all the sums that end there, and how many starts can fit one end.',
+        ('step', 'A dropped start is finished', r'a_i + \cdots + a_r > k \implies a_i + \cdots + a_{r^\prime} > k \quad (r^\prime > r)', 'Start $i$ is dropped when its sum is above $k$, and every further number makes that sum larger', 'So no later end fits it. This is the line that a negative number breaks.'),
+        ('step', 'One start at most for an end', r'i < i^\prime \implies a_i + \cdots + a_r > a_{i^\prime} + \cdots + a_r', 'A later start leaves out positive numbers, so its sum is smaller', 'With a zero in front the two sums could be equal: that is why zeros break it as well.'),
+        ('conclusion', 'So the window tests the right one', r'\text{left} = \min\{\, i : a_i + \cdots + a_r \le k \,\}', 'All starts before `left` are finished, and all after it give less than the sum of the window', r'If the window sums to $k$, it is the only one for this end; if it sums to less, there is none. Each number comes in once and leaves at most once: $O(n)$.')),
+    'longest': proof(
+        'ss-first-is-enough', 'Why the first time is enough', 'direct', 'Fix the end; compare two starts with the same prefix sum.',
+        'For each prefix sum, only the first place where it came up can start a longest subarray',
+        'Prove that later places can be forgotten. Ask which of two starts with the same prefix sum is better for one end, and then whether that changes for another end.',
+        ('step', 'Two places, one value', r'P_i = P_{i^\prime},\; i < i^\prime \implies P_n - P_i = P_n - P_{i^\prime}', 'For every later end both give the same sum', 'So where one fits, the other fits too.'),
+        ('step', 'The earlier one is longer', r'n - i > n - i^\prime', 'The end is the same, and the start is further back', 'This holds for every end, so the later place is never needed.'),
+        ('conclusion', 'One entry for each value', r'\text{best} = \max_n \left( n - \text{first}[P_n - k] \right)', 'Each end looks at its best start, and the longest of all is kept', 'When counting, every place mattered; for the longest, only the first. For the shortest it would be the last.')),
+    'divisible': proof(
+        'ss-equal-remainders', 'Equal remainders, and nothing else', 'equivalence', 'Split each prefix sum into a multiple of k and a remainder.',
+        r'$k$ divides $P_j - P_i$ exactly when $P_i$ and $P_j$ leave the same remainder',
+        'Prove both directions at once by writing out the division. Ask how far apart two remainders can be, and which multiples of k lie in that range.',
+        ('definition', 'Division with remainder', r'P = qk + r, \quad 0 \le r < k', 'Each whole number, negative ones too, has one such $q$ and $r$', r'So $-1 = -1 \cdot 5 + 4$: its remainder by 5 is 4. That is what `%` gives in Python.'),
+        ('step', 'Subtract', r'P_j - P_i = (q_j - q_i)\,k + (r_j - r_i)', 'The first part is a multiple of $k$, so the difference is one exactly when $r_j - r_i$ is', 'How large the prefix sums are does not matter.'),
+        ('step', 'Only zero is left', r'-k < r_j - r_i < k', 'Both remainders are from 0 to $k - 1$, and the only multiple of $k$ strictly between $-k$ and $k$ is 0', 'So the remainders are equal.'),
+        ('conclusion', 'Count equal ones', r'\text{count} = \sum_r \binom{m_r}{2}', 'Each pair of places with the same remainder is one subarray; $m_r$ is how often $r$ came up', r'Here $\binom{4}{2} + \binom{2}{2} + \binom{1}{2} = 6 + 1 + 0 = 7$. The pass adds them up one end at a time.')),
+}
+
 SLIDING_WINDOW = {
     'insight': proof(
         'mw-ends-forward', 'The right end never steps back', 'direct', 'Adding letters to a window cannot uncover t.',
@@ -489,7 +544,7 @@ RATE_LIMITER = {
 }
 
 PROOFS = {(scene, step): found if isinstance(found, list) else [found]
-          for scene, steps in {'intervals': INTERVALS, 'merge-k-lists': MERGE_LISTS, 'sliding-window': SLIDING_WINDOW, 'topological-sort': TOPOLOGICAL, 'word-ladder': WORD_LADDER,
+          for scene, steps in {'intervals': INTERVALS, 'merge-k-lists': MERGE_LISTS, 'subarray-sum-k': SUBARRAY_SUM, 'sliding-window': SLIDING_WINDOW, 'topological-sort': TOPOLOGICAL, 'word-ladder': WORD_LADDER,
                                'serialize-tree': SERIALIZE, 'word-break': WORD_BREAK, 'number-of-islands': ISLANDS, 'lru-cache': LRU, 'lfu-cache': LFU, 'rate-limiter': RATE_LIMITER}.items()
           for step, found in steps.items()}
 

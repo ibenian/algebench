@@ -187,6 +187,10 @@ roles) that are worth learning, picked from a 164-question research report and p
 - `merge_lists.py`: the Merge k Sorted Lists question built out: collect and sort, one list after another, a heap of
   the heads, pairs in rounds, and sorted runs too big for memory. The nodes move as the code links them, and the arrows
   are their real `next` pointers. Five Python versions; the tests compare them on every small input.
+- `subarray_sum.py`: the Subarray Sum Equals K question built out: every start and end, the sliding window that misses
+  answers when a number is negative (and again on positive numbers, where it is right), the insight with two places to
+  move, every pair of prefix sums, one pass with a map, and the follow-ups: the longest one and sums divisible by k.
+  Six Python versions; the tests compare them on every short list.
 - `knowledge.py`: the lesson's glossary and Knowledge Graph. Each question names its main concept and what it uses;
   concepts other lessons already define (`dsa.*`, `sysd.*`, `cs.*`) keep their id and label, so the graph joins
   this lesson to the ones that teach them.
