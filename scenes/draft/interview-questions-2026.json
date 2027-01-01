@@ -524,7 +524,7 @@
       "markdown": "Visiting a tree level by level, left to right: a BFS from the root, with a queue."
     },
     "running maximum": {
-      "aliases": ["running minimum", "running max", "running min"],
+      "aliases": ["running minimum", "running max", "running min", "prefix maximum", "prefix maxima"],
       "markdown": "The largest (or smallest) value met so far, kept up to date in $O(1)$ a step, so no step has to look back over the earlier values."
     },
     "monotone": {
@@ -975,11 +975,13 @@
         "refs": [
           {"scene": 9, "label": "Merge Intervals (and meeting rooms)"},
           {"scene": 10, "label": "Merge k Sorted Lists"},
+          {"scene": 12, "label": "Trapping Rain Water"},
           {"scene": 16, "label": "Shortest route avoiding dangerous stops"},
           {"scene": 9, "step": 8, "label": "Merge Intervals: Follow-up: rooms needed at once"},
           {"scene": 10, "step": 3, "label": "Merge k Sorted Lists: The insight", "main": true},
           {"scene": 10, "step": 4, "label": "Merge k Sorted Lists: The optimal solution"},
-          {"scene": 10, "step": 6, "label": "Merge k Sorted Lists: Follow-up: too big for memory"}
+          {"scene": 10, "step": 6, "label": "Merge k Sorted Lists: Follow-up: too big for memory"},
+          {"scene": 12, "step": 6, "label": "Trapping Rain Water: Follow-up: on a grid"}
         ]
       },
       {
@@ -1003,7 +1005,6 @@
         "glossary": "prefix sum",
         "refs": [
           {"scene": 11, "label": "Subarray Sum Equals K"},
-          {"scene": 12, "label": "Trapping Rain Water"},
           {"scene": 19, "label": "Accounts Merge and Product of Array Except Self"},
           {"scene": 11, "step": 3, "label": "Subarray Sum = K: The insight", "main": true},
           {"scene": 11, "step": 4, "label": "Subarray Sum = K: Look for the pairs", "main": true},
@@ -1049,10 +1050,24 @@
         "label": "Trapping Rain Water",
         "category": "problem",
         "definition": "Given the heights of bars that stand side by side, find how much rain water stays between them.",
-        "aliases": ["LC 42"],
+        "aliases": ["trap", "trap_brute", "trap_maxima", "trap_stack", "LC 42"],
         "refs": [
           {"scene": 12, "label": "Trapping Rain Water", "main": true},
-          {"scene": 12, "step": 3, "label": "Trapping Rain Water: The optimal solution", "main": true}
+          {"scene": 12, "step": 1, "label": "Trapping Rain Water: Brute force first"},
+          {"scene": 12, "step": 2, "label": "Trapping Rain Water: Write the tallest down"},
+          {"scene": 12, "step": 5, "label": "Trapping Rain Water: Follow-up: with a stack"},
+          {"scene": 12, "step": 4, "label": "Trapping Rain Water: The optimal solution", "main": true}
+        ]
+      },
+      {
+        "id": "dsa.trapping-rain-water-ii",
+        "label": "Trapping Rain Water II (Grid)",
+        "category": "problem",
+        "definition": "Given a grid in which every cell has a height, find how much rain water stays in it. Water runs off to the four neighbours of a cell, and over the edge of the grid.",
+        "aliases": ["trap_grid", "LC 407"],
+        "refs": [
+          {"scene": 12, "label": "Trapping Rain Water"},
+          {"scene": 12, "step": 6, "label": "Trapping Rain Water: Follow-up: on a grid", "main": true}
         ]
       },
       {
@@ -1071,7 +1086,8 @@
           {"scene": 9, "step": 6, "label": "Merge Intervals: What two lists share"},
           {"scene": 10, "step": 2, "label": "Merge k Sorted Lists: Merge one list at a time"},
           {"scene": 11, "step": 6, "label": "Subarray Sum = K: When the window is right"},
-          {"scene": 12, "step": 3, "label": "Trapping Rain Water: The optimal solution"}
+          {"scene": 12, "step": 3, "label": "Trapping Rain Water: The insight", "main": true},
+          {"scene": 12, "step": 4, "label": "Trapping Rain Water: The optimal solution"}
         ]
       },
       {
@@ -1093,6 +1109,7 @@
         "glossary": "flood fill",
         "refs": [
           {"scene": 13, "label": "Number of Islands"},
+          {"scene": 12, "step": 6, "label": "Trapping Rain Water: Follow-up: on a grid"},
           {"scene": 13, "step": 3, "label": "Number of Islands: The optimal solution"}
         ]
       },
@@ -1158,7 +1175,8 @@
           {"scene": 5, "label": "Word Ladder"},
           {"scene": 13, "label": "Number of Islands"},
           {"scene": 17, "label": "Web Crawler (then thread-safe)"},
-          {"scene": 3, "step": 9, "label": "Course Schedule: Solution: search from the failure"}
+          {"scene": 3, "step": 9, "label": "Course Schedule: Solution: search from the failure"},
+          {"scene": 12, "step": 6, "label": "Trapping Rain Water: Follow-up: on a grid"}
         ]
       },
       {
@@ -1189,12 +1207,14 @@
           {"scene": 9, "label": "Merge Intervals (and meeting rooms)"},
           {"scene": 10, "label": "Merge k Sorted Lists"},
           {"scene": 11, "label": "Subarray Sum Equals K"},
+          {"scene": 12, "label": "Trapping Rain Water"},
           {"scene": 1, "step": 1, "label": "LRU Cache: Brute force first", "main": true},
           {"scene": 3, "step": 1, "label": "Course Schedule: Brute force first", "main": true},
           {"scene": 8, "step": 1, "label": "Sliding window: Brute force first", "main": true},
           {"scene": 9, "step": 1, "label": "Merge Intervals: Brute force first"},
           {"scene": 10, "step": 1, "label": "Merge k Sorted Lists: Brute force first", "main": true},
-          {"scene": 11, "step": 1, "label": "Subarray Sum = K: Brute force first", "main": true}
+          {"scene": 11, "step": 1, "label": "Subarray Sum = K: Brute force first", "main": true},
+          {"scene": 12, "step": 1, "label": "Trapping Rain Water: Brute force first", "main": true}
         ]
       },
       {
@@ -1282,7 +1302,8 @@
           {"scene": 8, "label": "Minimum Window / Longest Substring (sliding window)"},
           {"scene": 8, "step": 3, "label": "Sliding window: One loop, one move a turn"},
           {"scene": 8, "step": 4, "label": "Sliding window: The optimal solution"},
-          {"scene": 11, "step": 6, "label": "Subarray Sum = K: When the window is right"}
+          {"scene": 11, "step": 6, "label": "Subarray Sum = K: When the window is right"},
+          {"scene": 12, "step": 5, "label": "Trapping Rain Water: Follow-up: with a stack"}
         ]
       },
       {
@@ -1291,7 +1312,8 @@
         "category": "technique",
         "glossary": "monotonic stack",
         "refs": [
-          {"scene": 12, "label": "Trapping Rain Water"}
+          {"scene": 12, "label": "Trapping Rain Water"},
+          {"scene": 12, "step": 5, "label": "Trapping Rain Water: Follow-up: with a stack", "main": true}
         ]
       },
       {
@@ -1556,10 +1578,12 @@
         "label": "Space Complexity",
         "category": "analysis",
         "refs": [
+          {"scene": 12, "label": "Trapping Rain Water"},
+          {"scene": 12, "step": 2, "label": "Trapping Rain Water: Write the tallest down"},
           {"scene": 4, "step": 3, "label": "Rate limiter: Stage 2: less memory, and bursts"},
           {"scene": 7, "step": 4, "label": "Word Break: The optimal solution"},
           {"scene": 10, "step": 4, "label": "Merge k Sorted Lists: The optimal solution"},
-          {"scene": 12, "step": 3, "label": "Trapping Rain Water: The optimal solution"}
+          {"scene": 12, "step": 4, "label": "Trapping Rain Water: The optimal solution"}
         ]
       },
       {
@@ -1596,7 +1620,10 @@
         "category": "technique",
         "glossary": "running maximum",
         "refs": [
-          {"scene": 12, "step": 3, "label": "Trapping Rain Water: The optimal solution"},
+          {"scene": 12, "label": "Trapping Rain Water"},
+          {"scene": 12, "step": 2, "label": "Trapping Rain Water: Write the tallest down", "main": true},
+          {"scene": 12, "step": 3, "label": "Trapping Rain Water: The insight"},
+          {"scene": 12, "step": 4, "label": "Trapping Rain Water: The optimal solution"},
           {"scene": 28, "step": 1, "label": "Skim or skip: Warm-up: Best Time to Buy and Sell Stock"}
         ]
       },
@@ -2586,9 +2613,13 @@
       {"source": "dsa.subarray-sum-k", "target": "dsa.equal-remainders", "type": "uses"},
       {"source": "dsa.subarray-sum-k", "target": "cs.time-complexity", "type": "uses"},
       {"source": "dsa.trapping-rain-water", "target": "iq.interview-study-2026", "type": "part-of", "description": "Question 12 of the study plan (core tier)"},
+      {"source": "dsa.trapping-rain-water", "target": "dsa.running-extreme", "type": "uses"},
       {"source": "dsa.trapping-rain-water", "target": "dsa.two-pointers", "type": "uses"},
-      {"source": "dsa.trapping-rain-water", "target": "dsa.prefix-sum", "type": "uses"},
       {"source": "dsa.trapping-rain-water", "target": "dsa.monotonic-stack", "type": "uses"},
+      {"source": "dsa.trapping-rain-water", "target": "dsa.trapping-rain-water-ii", "type": "uses"},
+      {"source": "dsa.trapping-rain-water", "target": "dsa.min-heap", "type": "uses"},
+      {"source": "dsa.trapping-rain-water", "target": "cs.time-complexity", "type": "uses"},
+      {"source": "dsa.trapping-rain-water", "target": "cs.space-complexity", "type": "uses"},
       {"source": "dsa.number-of-islands", "target": "iq.interview-study-2026", "type": "part-of", "description": "Question 13 of the study plan (core tier)"},
       {"source": "dsa.number-of-islands", "target": "dsa.flood-fill", "type": "uses"},
       {"source": "dsa.number-of-islands", "target": "dsa.dfs", "type": "uses"},
@@ -2815,6 +2846,8 @@
       {"source": "dsa.word-break", "target": "dsa.word-break-ii", "type": "prerequisite-of"},
       {"source": "dsa.memoization", "target": "dsa.word-break-ii", "type": "solves"},
       {"source": "dsa.running-extreme", "target": "dsa.trapping-rain-water", "type": "solves"},
+      {"source": "dsa.monotonic-stack", "target": "dsa.trapping-rain-water", "type": "solves"},
+      {"source": "dsa.two-pointers", "target": "dsa.trapping-rain-water", "type": "solves"},
       {"source": "dsa.running-extreme", "target": "dsa.buy-sell-stock", "type": "solves"},
       {"source": "dsa.binary-search-on-answer", "target": "dsa.monotone-test", "type": "uses"},
       {"source": "dsa.stack", "target": "dsa.bracket-repair", "type": "solves"},
@@ -2854,6 +2887,9 @@
       {"source": "dsa.serialize-n-ary-tree", "target": "dsa.n-ary-tree", "type": "uses"},
       {"source": "dsa.sweep-line", "target": "dsa.servers-daily-jobs", "type": "solves"},
       {"source": "dsa.servers-daily-jobs", "target": "dsa.meeting-rooms", "type": "related-to"},
+      {"source": "dsa.min-heap", "target": "dsa.trapping-rain-water-ii", "type": "solves"},
+      {"source": "dsa.trapping-rain-water-ii", "target": "dsa.flood-fill", "type": "uses"},
+      {"source": "dsa.trapping-rain-water", "target": "dsa.trapping-rain-water-ii", "type": "prerequisite-of"},
       {"source": "dsa.union-find", "target": "dsa.number-of-islands-ii", "type": "solves"},
       {"source": "dsa.number-of-islands", "target": "dsa.number-of-islands-ii", "type": "prerequisite-of"}
     ]
@@ -11529,6 +11565,588 @@
       ]
     },
     {
+      "id": "tr",
+      "path": "interview/trap.py",
+      "language": "python",
+      "source": "def trap(height):\n    left, right = 0, len(height) - 1\n    high_left = high_right = water = 0\n    while left <= right:\n        high_left = max(high_left, height[left])\n        high_right = max(high_right, height[right])\n        if high_left <= high_right:             # the left side is the lower one\n            water += high_left - height[left]\n            left += 1\n        else:\n            water += high_right - height[right]\n            right -= 1\n    return water\n",
+      "sections": [
+        {"id": "tr-t-setup", "title": "One pointer at each end", "from": 1, "to": 3, "hint": "Nothing met yet: both maxima are 0."},
+        {"id": "tr-t-look", "title": "The tallest met on each side", "from": 4, "to": 6, "hint": "Both bars at the pointers are included."},
+        {"id": "tr-t-left", "title": "The left side is lower", "from": 7, "to": 9, "hint": "Somewhere on the right there is a wall at least as high.", "prompt": "Explain why the bar at left can be settled although the bars between the pointers have not been looked at."},
+        {"id": "tr-t-right", "title": "The right side is lower", "from": 10, "to": 14, "hint": "The same, mirrored."}
+      ],
+      "annotations": [
+        {
+          "line": 1,
+          "text": "LeetCode 42. $O(n)$ time, $O(1)$ space: each round settles one bar and moves one pointer. An empty list gives 0.",
+          "concepts": {
+            "main": "dsa.trapping-rain-water",
+            "related": ["dsa.two-pointers", "dsa.running-extreme", "cs.space-complexity"]
+          },
+          "see": {"file": "tr-maxima", "label": "with two lists"}
+        },
+        {
+          "name": "high_left",
+          "text": "The tallest of the bars `0` to `left`: exactly `left[left]` of the version with lists.",
+          "concepts": {"main": "dsa.running-extreme"}
+        },
+        {
+          "name": "high_right",
+          "text": "The tallest of the bars `right` to the end. For the bar at `left` it is only a lower limit: there may be a taller one between.",
+          "concepts": {"main": "dsa.running-extreme"}
+        },
+        {
+          "line": 7,
+          "text": "The true wall on the right of bar `left` is at least `high_right`, so `min` of the two walls is `high_left`. With equal heights either side will do.",
+          "concepts": {"main": "dsa.two-pointers"}
+        },
+        {"line": 4, "text": "`<=`, so that every bar is settled. The last one is always a tallest bar and holds nothing, so `<` would do as well."},
+        {
+          "name": "trap",
+          "text": "The water that stays between bars after rain: two pointers that close in from the lower side. $O(n)$ time, $O(1)$ space.",
+          "args": {"height": "The heights of the bars, each one unit wide, `0` or more."},
+          "returns": "How many units of water stay between the bars."
+        }
+      ],
+      "structure": {
+        "id": "illustration-ad813ae341081f2cfe439a85cb2e0dd9",
+        "title": "trap: bar 1 is settled",
+        "layout": "column",
+        "gap": "lg",
+        "align": "center",
+        "items": [
+          {
+            "kind": "array",
+            "id": "h",
+            "label": "height",
+            "indices": true,
+            "items": [
+              {"id": "c0", "value": "3", "tone": "info"},
+              {"id": "c1", "value": "0", "tone": "accent"},
+              {"id": "c2", "value": "2"},
+              {"id": "c3", "value": "1"},
+              {"id": "c4", "value": "4", "tone": "good"},
+              {"id": "c5", "value": "1"},
+              {"id": "c6", "value": "2"}
+            ]
+          }
+        ],
+        "caption": "high_left = 3, high_right = 4. The left is lower: 3 - 0 = 3 units, and left moves in.",
+        "pointers": [
+          {"to": "h.c1", "label": "left"},
+          {"to": "h.c4", "label": "right"}
+        ]
+      },
+      "recipe": {
+        "id": "illustration-bcc035ea87312f8c76f448246a942759",
+        "title": "Two pointers, from the lower side",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "shape": "rect", "title": "left, right at the ends", "text": "high_left = high_right = 0"},
+          {"kind": "box", "id": "s1", "shape": "rect", "title": "Update both maxima", "text": "with the bars at the pointers"},
+          {"kind": "box", "id": "s2", "shape": "rect", "title": "The lower side settles its bar", "text": "water += its maximum - its height", "tone": "accent"},
+          {"kind": "box", "id": "s3", "shape": "rect", "title": "That pointer moves in", "text": "until they have passed each other"},
+          {"kind": "box", "id": "s4", "shape": "rect", "title": "O(n) time, O(1) space", "text": "one bar a round", "tone": "good"}
+        ],
+        "links": [
+          {"from": "s0", "to": "s1"},
+          {"from": "s1", "to": "s2"},
+          {"from": "s2", "to": "s3"},
+          {"from": "s3", "to": "s4"}
+        ],
+        "caption": "Only the lower wall matters, and that one is known."
+      },
+      "locations": [
+        {"line": 3, "scene": "trapping-rain-water", "step": "optimal", "snapshot": 0, "label": "Two pointers · One pointer at each end, and the tallest bar met so far on each side."},
+        {"line": 6, "scene": "trapping-rain-water", "step": "optimal", "snapshot": 1, "label": "Two pointers · Tallest met: 3 on the left, 2 on the right. The right is lower: bar 6 can be settled."},
+        {"line": 11, "scene": "trapping-rain-water", "step": "optimal", "snapshot": 2, "label": "Two pointers · 2 - 2 = 0: bar 6 is the wall itself. Move right in."},
+        {"line": 6, "scene": "trapping-rain-water", "step": "optimal", "snapshot": 3, "label": "Two pointers · Tallest met: 3 on the left, 2 on the right. The right is lower: bar 5 can be settled."},
+        {"line": 11, "scene": "trapping-rain-water", "step": "optimal", "snapshot": 4, "label": "Two pointers · 2 - 1 = 1 over bar 5. Move right in."},
+        {"line": 6, "scene": "trapping-rain-water", "step": "optimal", "snapshot": 5, "label": "Two pointers · Tallest met: 3 on the left, 4 on the right. The left is lower: bar 0 can be settled."},
+        {"line": 8, "scene": "trapping-rain-water", "step": "optimal", "snapshot": 6, "label": "Two pointers · 3 - 3 = 0: bar 0 is the wall itself. Move left in."},
+        {"line": 6, "scene": "trapping-rain-water", "step": "optimal", "snapshot": 7, "label": "Two pointers · Tallest met: 3 on the left, 4 on the right. The left is lower: bar 1 can be settled."},
+        {"line": 8, "scene": "trapping-rain-water", "step": "optimal", "snapshot": 8, "label": "Two pointers · 3 - 0 = 3 over bar 1. Move left in."},
+        {"line": 6, "scene": "trapping-rain-water", "step": "optimal", "snapshot": 9, "label": "Two pointers · Tallest met: 3 on the left, 4 on the right. The left is lower: bar 2 can be settled."},
+        {"line": 8, "scene": "trapping-rain-water", "step": "optimal", "snapshot": 10, "label": "Two pointers · 3 - 2 = 1 over bar 2. Move left in."},
+        {"line": 6, "scene": "trapping-rain-water", "step": "optimal", "snapshot": 11, "label": "Two pointers · Tallest met: 3 on the left, 4 on the right. The left is lower: bar 3 can be settled."},
+        {"line": 8, "scene": "trapping-rain-water", "step": "optimal", "snapshot": 12, "label": "Two pointers · 3 - 1 = 2 over bar 3. Move left in."},
+        {"line": 6, "scene": "trapping-rain-water", "step": "optimal", "snapshot": 13, "label": "Two pointers · Tallest met: 4 on the left, 4 on the right. Equal, so the left will do: bar 4 can be settled."},
+        {"line": 8, "scene": "trapping-rain-water", "step": "optimal", "snapshot": 14, "label": "Two pointers · 4 - 4 = 0: bar 4 is the wall itself. That was the last bar."},
+        {"line": 13, "scene": "trapping-rain-water", "step": "optimal", "snapshot": 15, "label": "Two pointers · 7, in one pass. Each round settles one bar, and only a few numbers are kept: O(n) time, O(1) space."}
+      ]
+    },
+    {
+      "id": "tr-brute",
+      "path": "interview/trap_brute.py",
+      "language": "python",
+      "source": "def trap_brute(height):\n    water = 0\n    for i, h in enumerate(height):\n        left = max(height[:i + 1])      # the tallest up to here, this bar included\n        right = max(height[i:])         # the tallest from here on\n        water += min(left, right) - h\n    return water\n",
+      "sections": [
+        {"id": "tr-b-walls", "title": "The tallest on each side", "from": 1, "to": 5, "hint": "The bar itself is included, so the difference is never below 0.", "prompt": "Explain why both scans include the bar itself, and what would go wrong for the tallest bar without it."},
+        {"id": "tr-b-add", "title": "The lower one sets the level", "from": 6, "to": 8, "hint": "Water runs off over the lower wall."}
+      ],
+      "annotations": [
+        {
+          "line": 1,
+          "text": "LeetCode 42. Two scans for each bar: $O(n^2)$ time. The slices are copies, so $O(n)$ space; scanning by index would need $O(1)$.",
+          "concepts": {
+            "main": "dsa.trapping-rain-water",
+            "related": ["cs.time-complexity"]
+          },
+          "see": {"file": "tr", "label": "one pass"}
+        },
+        {"line": 4, "text": "`height[:i + 1]` ends with bar `i` itself."},
+        {"line": 6, "text": "The water over bar `i` stands as high as the lower of the two walls. Over the tallest bar of a side it is 0."},
+        {
+          "name": "trap_brute",
+          "text": "The water that stays between bars after rain, scanning to both sides from every bar. $O(n^2)$.",
+          "args": {"height": "The heights of the bars, each one unit wide, `0` or more."},
+          "returns": "How many units of water stay between the bars."
+        }
+      ],
+      "structure": {
+        "id": "illustration-492b0aa8b32cd2111b1326a91b6e84cb",
+        "title": "trap_brute: bar 3",
+        "layout": "column",
+        "gap": "lg",
+        "align": "center",
+        "items": [
+          {
+            "kind": "array",
+            "id": "h",
+            "label": "height",
+            "indices": true,
+            "items": [
+              {"id": "c0", "value": "3", "tone": "info"},
+              {"id": "c1", "value": "0"},
+              {"id": "c2", "value": "2"},
+              {"id": "c3", "value": "1", "tone": "accent"},
+              {"id": "c4", "value": "4", "tone": "good"},
+              {"id": "c5", "value": "1"},
+              {"id": "c6", "value": "2"}
+            ]
+          }
+        ],
+        "caption": "The tallest on the left is 3, on the right 4. Bar 3 holds min(3, 4) - 1 = 2.",
+        "pointers": [
+          {"to": "h.c3", "label": "i"}
+        ]
+      },
+      "recipe": {
+        "id": "illustration-eb9bd9a71291e137457e5a1fb2c8f1e8",
+        "title": "Water over each bar",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "shape": "rect", "title": "Tallest up to bar i", "text": "left = max(height[:i + 1])"},
+          {"kind": "box", "id": "s1", "shape": "rect", "title": "Tallest from bar i on", "text": "right = max(height[i:])"},
+          {"kind": "box", "id": "s2", "shape": "rect", "title": "Add min(left, right) - h", "text": "never below 0", "tone": "accent"},
+          {"kind": "box", "id": "s3", "shape": "rect", "title": "O(n²) time", "text": "every bar scans the whole row", "tone": "bad"}
+        ],
+        "links": [
+          {"from": "s0", "to": "s1"},
+          {"from": "s1", "to": "s2"},
+          {"from": "s2", "to": "s3"}
+        ],
+        "caption": "Ask bar by bar, not puddle by puddle."
+      },
+      "locations": [
+        {"line": 2, "scene": "trapping-rain-water", "step": "brute-force", "snapshot": 0, "label": "Brute force · Water can only stand over a bar if there is a higher one on both sides. Take the bars one at a time."},
+        {"line": 4, "scene": "trapping-rain-water", "step": "brute-force", "snapshot": 1, "label": "Brute force · Bar 0 is 3 high. The tallest up to here is 3: the bar itself."},
+        {"line": 6, "scene": "trapping-rain-water", "step": "brute-force", "snapshot": 2, "label": "Brute force · The tallest from here on is 4, bar 4. One of the two is no higher than this bar: the water runs off."},
+        {"line": 4, "scene": "trapping-rain-water", "step": "brute-force", "snapshot": 3, "label": "Brute force · Bar 1 is 0 high. The tallest up to here is 3, bar 0."},
+        {"line": 6, "scene": "trapping-rain-water", "step": "brute-force", "snapshot": 4, "label": "Brute force · The tallest from here on is 4, bar 4. Water stands as high as the lower of the two, 3: 3 - 0 = 3."},
+        {"line": 4, "scene": "trapping-rain-water", "step": "brute-force", "snapshot": 5, "label": "Brute force · Bar 2 is 2 high. The tallest up to here is 3, bar 0."},
+        {"line": 6, "scene": "trapping-rain-water", "step": "brute-force", "snapshot": 6, "label": "Brute force · The tallest from here on is 4, bar 4. Water stands as high as the lower of the two, 3: 3 - 2 = 1."},
+        {"line": 4, "scene": "trapping-rain-water", "step": "brute-force", "snapshot": 7, "label": "Brute force · Bar 3 is 1 high. The tallest up to here is 3, bar 0."},
+        {"line": 6, "scene": "trapping-rain-water", "step": "brute-force", "snapshot": 8, "label": "Brute force · The tallest from here on is 4, bar 4. Water stands as high as the lower of the two, 3: 3 - 1 = 2."},
+        {"line": 4, "scene": "trapping-rain-water", "step": "brute-force", "snapshot": 9, "label": "Brute force · Bar 4 is 4 high. The tallest up to here is 4: the bar itself."},
+        {"line": 6, "scene": "trapping-rain-water", "step": "brute-force", "snapshot": 10, "label": "Brute force · The tallest from here on is 4: the bar itself. One of the two is no higher than this bar: the water runs off."},
+        {"line": 4, "scene": "trapping-rain-water", "step": "brute-force", "snapshot": 11, "label": "Brute force · Bar 5 is 1 high. The tallest up to here is 4, bar 4."},
+        {"line": 6, "scene": "trapping-rain-water", "step": "brute-force", "snapshot": 12, "label": "Brute force · The tallest from here on is 2, bar 6. Water stands as high as the lower of the two, 2: 2 - 1 = 1."},
+        {"line": 4, "scene": "trapping-rain-water", "step": "brute-force", "snapshot": 13, "label": "Brute force · Bar 6 is 2 high. The tallest up to here is 4, bar 4."},
+        {"line": 6, "scene": "trapping-rain-water", "step": "brute-force", "snapshot": 14, "label": "Brute force · The tallest from here on is 2: the bar itself. One of the two is no higher than this bar: the water runs off."},
+        {"line": 7, "scene": "trapping-rain-water", "step": "brute-force", "snapshot": 15, "label": "Brute force · 7 units. Each of the 7 bars looked at the whole row: 56 looks, O(n²)."}
+      ],
+      "alternatives": [
+        {
+          "id": "trap-water",
+          "title": "Trap the rain water",
+          "prompt": "Compare how each finds the two walls around a bar: scanning for them, writing them down, keeping only one maximum a side, or closing a dip when its right wall comes; whether it adds water column by column or layer by layer; and what each keeps in memory.",
+          "members": [
+            {"function": "trap_brute", "label": "Scan to both sides", "approach": "For every bar, looks for the tallest on each side and adds the water over that bar. O(n²) time.", "when": "To say first in an interview: it states the formula the others rest on."},
+            {"file": "tr-maxima", "function": "trap_maxima", "label": "Two lists of maxima", "approach": "One pass from each side writes down the tallest so far; a third pass adds up. O(n) time and space.", "when": "When it must be right at once: the plainest O(n) version."},
+            {"file": "tr", "function": "trap", "label": "Two pointers", "approach": "The side with the lower maximum settles its bar and moves in. O(n) time, O(1) space.", "when": "The answer expected."},
+            {"file": "tr-stack", "function": "trap_stack", "label": "A stack, layer by layer", "approach": "Bars wait on a stack, lower and lower; a higher one closes a dip and fills a flat layer. O(n) time and space.", "when": "When the bars come one at a time from the left, or as practice for next-greater problems."}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tr-maxima",
+      "path": "interview/trap_maxima.py",
+      "language": "python",
+      "source": "def trap_maxima(height):\n    n = len(height)\n    left, right = height[:], height[:]\n    for i in range(1, n):\n        left[i] = max(left[i - 1], height[i])           # the tallest up to bar i\n    for i in range(n - 2, -1, -1):\n        right[i] = max(right[i + 1], height[i])         # the tallest from bar i on\n\n    water = 0\n    for i in range(n):\n        water += min(left[i], right[i]) - height[i]\n    return water\n",
+      "sections": [
+        {"id": "tr-m-left", "title": "Tallest so far, from the left", "from": 1, "to": 5, "hint": "Each entry needs only the one before it."},
+        {"id": "tr-m-right", "title": "The same from the right", "from": 6, "to": 8, "hint": "Each entry needs only the one after it."},
+        {"id": "tr-m-add", "title": "Now add up", "from": 9, "to": 13, "hint": "Both walls of every bar are known.", "prompt": "Explain which entries of left and right are really needed at the moment bar i is added up, and whether all of them have to be stored."}
+      ],
+      "annotations": [
+        {
+          "line": 1,
+          "text": "Three passes: $O(n)$ time, and $O(n)$ space for the two lists. Often the first good answer in the interview.",
+          "concepts": {
+            "main": "dsa.running-extreme",
+            "related": ["dsa.trapping-rain-water", "cs.space-complexity"]
+          },
+          "see": {"file": "tr", "label": "without the lists"}
+        },
+        {
+          "name": "left",
+          "text": "`left[i]` is the tallest of the bars `0` to `i`. It never falls from left to right.",
+          "concepts": {"main": "dsa.running-extreme"}
+        },
+        {
+          "name": "right",
+          "text": "`right[i]` is the tallest of the bars `i` to `n - 1`. It never rises from left to right.",
+          "concepts": {"main": "dsa.running-extreme"}
+        },
+        {
+          "name": "trap_maxima",
+          "text": "The water that stays between bars after rain, with the tallest bar on each side written down first. $O(n)$ time and space.",
+          "args": {"height": "The heights of the bars, each one unit wide, `0` or more."},
+          "returns": "How many units of water stay between the bars."
+        }
+      ],
+      "structure": {
+        "id": "illustration-94d7774b0360eac8a1834a1ab28e0ff2",
+        "title": "trap_maxima",
+        "layout": "column",
+        "gap": "lg",
+        "align": "center",
+        "items": [
+          {
+            "kind": "array",
+            "id": "h",
+            "label": "height",
+            "indices": true,
+            "items": [
+              {"id": "c0", "value": "3"},
+              {"id": "c1", "value": "0"},
+              {"id": "c2", "value": "2"},
+              {"id": "c3", "value": "1"},
+              {"id": "c4", "value": "4"},
+              {"id": "c5", "value": "1"},
+              {"id": "c6", "value": "2"}
+            ]
+          },
+          {
+            "kind": "array",
+            "id": "l",
+            "label": "left",
+            "indices": true,
+            "items": [
+              {"id": "c0", "value": "3", "tone": "info"},
+              {"id": "c1", "value": "3", "tone": "info"},
+              {"id": "c2", "value": "3", "tone": "info"},
+              {"id": "c3", "value": "3", "tone": "info"},
+              {"id": "c4", "value": "4", "tone": "info"},
+              {"id": "c5", "value": "4", "tone": "info"},
+              {"id": "c6", "value": "4", "tone": "info"}
+            ]
+          },
+          {
+            "kind": "array",
+            "id": "r",
+            "label": "right",
+            "indices": true,
+            "items": [
+              {"id": "c0", "value": "4", "tone": "good"},
+              {"id": "c1", "value": "4", "tone": "good"},
+              {"id": "c2", "value": "4", "tone": "good"},
+              {"id": "c3", "value": "4", "tone": "good"},
+              {"id": "c4", "value": "4", "tone": "good"},
+              {"id": "c5", "value": "2", "tone": "good"},
+              {"id": "c6", "value": "2", "tone": "good"}
+            ]
+          },
+          {
+            "kind": "array",
+            "id": "w",
+            "label": "min(left, right) - height",
+            "indices": false,
+            "items": [
+              {"id": "c0", "value": "0"},
+              {"id": "c1", "value": "3", "tone": "accent"},
+              {"id": "c2", "value": "1", "tone": "accent"},
+              {"id": "c3", "value": "2", "tone": "accent"},
+              {"id": "c4", "value": "0"},
+              {"id": "c5", "value": "1", "tone": "accent"},
+              {"id": "c6", "value": "0"}
+            ]
+          }
+        ],
+        "caption": "The last row adds up to 7."
+      },
+      "recipe": {
+        "id": "illustration-55b87fcb642af43162c9f6c6ea49ed30",
+        "title": "The tallest bars, written down",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "shape": "rect", "title": "left[i]", "text": "max(left[i - 1], height[i])"},
+          {"kind": "box", "id": "s1", "shape": "rect", "title": "right[i]", "text": "max(right[i + 1], height[i])"},
+          {"kind": "box", "id": "s2", "shape": "rect", "title": "Add min(left[i], right[i]) - height[i]", "text": "for every bar", "tone": "accent"},
+          {"kind": "box", "id": "s3", "shape": "rect", "title": "O(n) time, O(n) space", "text": "the lists are the price", "tone": "good"}
+        ],
+        "links": [
+          {"from": "s0", "to": "s1"},
+          {"from": "s1", "to": "s2"},
+          {"from": "s2", "to": "s3"}
+        ],
+        "caption": "The same formula; the scans are done once."
+      },
+      "locations": [
+        {"line": 3, "scene": "trapping-rain-water", "step": "maxima", "snapshot": 0, "label": "Two lists · Every bar asked for the same two things: the tallest so far, from the left and from the right. Write them down once."},
+        {"line": 3, "scene": "trapping-rain-water", "step": "maxima", "snapshot": 1, "label": "Two lists · The first bar has nothing before it: 3."},
+        {"line": 5, "scene": "trapping-rain-water", "step": "maxima", "snapshot": 2, "label": "Two lists · max(3, 0) = 3: one comparison, no scan."},
+        {"line": 5, "scene": "trapping-rain-water", "step": "maxima", "snapshot": 3, "label": "Two lists · max(3, 2) = 3: one comparison, no scan."},
+        {"line": 5, "scene": "trapping-rain-water", "step": "maxima", "snapshot": 4, "label": "Two lists · max(3, 1) = 3: one comparison, no scan."},
+        {"line": 5, "scene": "trapping-rain-water", "step": "maxima", "snapshot": 5, "label": "Two lists · max(3, 4) = 4: one comparison, no scan."},
+        {"line": 5, "scene": "trapping-rain-water", "step": "maxima", "snapshot": 6, "label": "Two lists · max(4, 1) = 4: one comparison, no scan."},
+        {"line": 5, "scene": "trapping-rain-water", "step": "maxima", "snapshot": 7, "label": "Two lists · max(4, 2) = 4: one comparison, no scan."},
+        {"line": 3, "scene": "trapping-rain-water", "step": "maxima", "snapshot": 8, "label": "Two lists · Now from the right. The last bar has nothing after it: 2."},
+        {"line": 7, "scene": "trapping-rain-water", "step": "maxima", "snapshot": 9, "label": "Two lists · max(2, 1) = 2."},
+        {"line": 7, "scene": "trapping-rain-water", "step": "maxima", "snapshot": 10, "label": "Two lists · max(2, 4) = 4."},
+        {"line": 7, "scene": "trapping-rain-water", "step": "maxima", "snapshot": 11, "label": "Two lists · max(4, 1) = 4."},
+        {"line": 7, "scene": "trapping-rain-water", "step": "maxima", "snapshot": 12, "label": "Two lists · max(4, 2) = 4."},
+        {"line": 7, "scene": "trapping-rain-water", "step": "maxima", "snapshot": 13, "label": "Two lists · max(4, 0) = 4."},
+        {"line": 7, "scene": "trapping-rain-water", "step": "maxima", "snapshot": 14, "label": "Two lists · max(4, 3) = 4."},
+        {"line": 11, "scene": "trapping-rain-water", "step": "maxima", "snapshot": 15, "label": "Two lists · Bar 0: min(3, 4) - 3 = 0."},
+        {"line": 11, "scene": "trapping-rain-water", "step": "maxima", "snapshot": 16, "label": "Two lists · Bar 1: min(3, 4) - 0 = 3."},
+        {"line": 11, "scene": "trapping-rain-water", "step": "maxima", "snapshot": 17, "label": "Two lists · Bar 2: min(3, 4) - 2 = 1."},
+        {"line": 11, "scene": "trapping-rain-water", "step": "maxima", "snapshot": 18, "label": "Two lists · Bar 3: min(3, 4) - 1 = 2."},
+        {"line": 11, "scene": "trapping-rain-water", "step": "maxima", "snapshot": 19, "label": "Two lists · Bar 4: min(4, 4) - 4 = 0."},
+        {"line": 11, "scene": "trapping-rain-water", "step": "maxima", "snapshot": 20, "label": "Two lists · Bar 5: min(4, 2) - 1 = 1."},
+        {"line": 11, "scene": "trapping-rain-water", "step": "maxima", "snapshot": 21, "label": "Two lists · Bar 6: min(4, 2) - 2 = 0."},
+        {"line": 12, "scene": "trapping-rain-water", "step": "maxima", "snapshot": 22, "label": "Two lists · 7 again, in three passes: O(n) time. The price is two more lists: O(n) space."}
+      ]
+    },
+    {
+      "id": "tr-stack",
+      "path": "interview/trap_stack.py",
+      "language": "python",
+      "source": "def trap_stack(height):\n    stack = []                          # places of bars that wait for a wall on their right\n    water = 0\n    for i, h in enumerate(height):\n        while stack and height[stack[-1]] <= h:\n            floor = height[stack.pop()]\n            if stack:\n                wall = stack[-1]\n                level = min(height[wall], h)\n                water += (level - floor) * (i - wall - 1)\n        stack.append(i)\n    return water\n",
+      "sections": [
+        {"id": "tr-s-setup", "title": "Bars that wait", "from": 1, "to": 3, "hint": "Their heights fall from the bottom of the stack to its top."},
+        {"id": "tr-s-close", "title": "A wall closes a dip", "from": 4, "to": 10, "hint": "Floor, left wall, right wall: one flat layer.", "prompt": "Explain the three bars that bound a layer, which of them is popped and which stays on the stack, and why the width is i - wall - 1."},
+        {"id": "tr-s-wait", "title": "Then it waits itself", "from": 11, "to": 13, "hint": "Everything lower or equal is gone from the stack."}
+      ],
+      "annotations": [
+        {
+          "line": 1,
+          "text": "$O(n)$ time: each bar is pushed once and popped at most once. $O(n)$ space when the heights only fall.",
+          "concepts": {
+            "main": "dsa.monotonic-stack",
+            "related": ["dsa.trapping-rain-water", "cs.amortized-analysis"]
+          },
+          "see": {"file": "tr", "label": "O(1) space"}
+        },
+        {
+          "name": "stack",
+          "text": "Places, not heights: the width of a layer needs them.",
+          "concepts": {
+            "main": "dsa.monotonic-stack",
+            "related": ["dsa.stack"]
+          }
+        },
+        {"name": "floor", "text": "The height of the bar just popped. Below it the dip is filled already."},
+        {"line": 7, "text": "No bar left on the stack means no wall on the left: the water runs off."},
+        {"line": 10, "text": "Height of the layer times its width. It is 0 when the new bar is only as high as the floor."},
+        {
+          "name": "trap_stack",
+          "text": "The water that stays between bars after rain, filled layer by layer with a stack. $O(n)$ time and space.",
+          "args": {"height": "The heights of the bars, each one unit wide, `0` or more."},
+          "returns": "How many units of water stay between the bars."
+        }
+      ],
+      "structure": {
+        "id": "illustration-bf7ab44f8fbfde4222357bb37328d4cf",
+        "title": "trap_stack: bar 4 arrives",
+        "layout": "column",
+        "gap": "lg",
+        "align": "center",
+        "items": [
+          {
+            "kind": "array",
+            "id": "h",
+            "label": "height",
+            "indices": true,
+            "items": [
+              {"id": "c0", "value": "3", "tone": "info"},
+              {"id": "c1", "value": "0"},
+              {"id": "c2", "value": "2", "tone": "good"},
+              {"id": "c3", "value": "1"},
+              {"id": "c4", "value": "4", "tone": "accent"},
+              {"id": "c5", "value": "1"},
+              {"id": "c6", "value": "2"}
+            ]
+          },
+          {
+            "kind": "stack",
+            "id": "s",
+            "label": "stack (places)",
+            "items": [
+              {"id": "p0", "value": "0"},
+              {"id": "p1", "value": "2", "tone": "good"}
+            ]
+          }
+        ],
+        "caption": "Bar 3 has been popped. Bar 2 is popped next: floor 2, walls 3 and 4, so a layer 1 high over bars 1 to 3: 3 units.",
+        "pointers": [
+          {"to": "h.c0", "label": "wall"},
+          {"to": "h.c4", "label": "i"}
+        ]
+      },
+      "recipe": {
+        "id": "illustration-3686394052685c311d497321f5f9bb15",
+        "title": "Water in layers",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "shape": "rect", "title": "Next bar i", "text": "its height is h"},
+          {"kind": "box", "id": "s1", "shape": "rect", "title": "Top of the stack ≤ h?", "text": "pop it: that is the floor", "tone": "accent"},
+          {"kind": "box", "id": "s2", "shape": "rect", "title": "A bar left below it?", "text": "(min(wall, h) - floor) × width", "tone": "good"},
+          {"kind": "box", "id": "s3", "shape": "rect", "title": "Push i", "text": "O(n) time, O(n) space"}
+        ],
+        "links": [
+          {"from": "s0", "to": "s1"},
+          {"from": "s1", "to": "s2"},
+          {"from": "s2", "to": "s3"}
+        ],
+        "caption": "The pattern of \"next greater bar\", with a sum."
+      },
+      "locations": [
+        {"line": 3, "scene": "trapping-rain-water", "step": "stack", "snapshot": 0, "label": "Stack · Fill the water in flat layers this time. Bars wait on a stack until a wall comes that is at least as high."},
+        {"line": 11, "scene": "trapping-rain-water", "step": "stack", "snapshot": 1, "label": "Stack · Bar 0, 3 high, now waits. It is the only one."},
+        {"line": 11, "scene": "trapping-rain-water", "step": "stack", "snapshot": 2, "label": "Stack · Bar 1, 0 high, now waits. The waiting bars get lower to the right."},
+        {"line": 10, "scene": "trapping-rain-water", "step": "stack", "snapshot": 3, "label": "Stack · Bar 2 (2 high) closes a dip. Floor 0, walls 3 and 2: a layer 2 units high and 1 wide, 2 more."},
+        {"line": 11, "scene": "trapping-rain-water", "step": "stack", "snapshot": 4, "label": "Stack · Bar 2, 2 high, now waits. The waiting bars get lower to the right."},
+        {"line": 11, "scene": "trapping-rain-water", "step": "stack", "snapshot": 5, "label": "Stack · Bar 3, 1 high, now waits. The waiting bars get lower to the right."},
+        {"line": 10, "scene": "trapping-rain-water", "step": "stack", "snapshot": 6, "label": "Stack · Bar 4 (4 high) closes a dip. Floor 1, walls 2 and 4: a layer 1 unit high and 1 wide, 1 more."},
+        {"line": 10, "scene": "trapping-rain-water", "step": "stack", "snapshot": 7, "label": "Stack · Bar 4 (4 high) closes a dip. Floor 2, walls 3 and 4: a layer 1 unit high and 3 wide, 3 more."},
+        {"line": 6, "scene": "trapping-rain-water", "step": "stack", "snapshot": 8, "label": "Stack · Bar 4 is 4 high. Take bar 0 off: nothing is left of it to hold water in."},
+        {"line": 11, "scene": "trapping-rain-water", "step": "stack", "snapshot": 9, "label": "Stack · Bar 4, 4 high, now waits. It is the only one."},
+        {"line": 11, "scene": "trapping-rain-water", "step": "stack", "snapshot": 10, "label": "Stack · Bar 5, 1 high, now waits. The waiting bars get lower to the right."},
+        {"line": 10, "scene": "trapping-rain-water", "step": "stack", "snapshot": 11, "label": "Stack · Bar 6 (2 high) closes a dip. Floor 1, walls 4 and 2: a layer 1 unit high and 1 wide, 1 more."},
+        {"line": 11, "scene": "trapping-rain-water", "step": "stack", "snapshot": 12, "label": "Stack · Bar 6, 2 high, now waits. The waiting bars get lower to the right."},
+        {"line": 12, "scene": "trapping-rain-water", "step": "stack", "snapshot": 13, "label": "Stack · 7. The bars still waiting never met a bar on their right that was as high. Each bar went on once and came off at most once: O(n)."}
+      ]
+    },
+    {
+      "id": "tr-grid",
+      "path": "interview/trap_grid.py",
+      "language": "python",
+      "source": "from heapq import heapify, heappop, heappush\n\n\ndef trap_grid(heights):\n    rows, cols = len(heights), len(heights[0])\n    border = [(heights[r][c], r, c) for r in range(rows) for c in range(cols)\n              if r in (0, rows - 1) or c in (0, cols - 1)]\n    seen = {(r, c) for _, r, c in border}\n    heapify(border)\n\n    water = 0\n    while border:\n        level, r, c = heappop(border)           # the lowest wall\n        for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):\n            if 0 <= nr < rows and 0 <= nc < cols and (nr, nc) not in seen:\n                seen.add((nr, nc))\n                water += max(0, level - heights[nr][nc])\n                heappush(border, (max(level, heights[nr][nc]), nr, nc))\n    return water\n",
+      "sections": [
+        {"id": "tr-g-border", "title": "The border is the first wall", "from": 1, "to": 10, "hint": "Water on it runs off."},
+        {"id": "tr-g-lowest", "title": "Always the lowest wall", "from": 11, "to": 13, "hint": "Water leaves over the lowest place.", "prompt": "Explain what would go wrong if the cells were taken in any order, as in a plain flood fill."},
+        {"id": "tr-g-in", "title": "Move the wall inwards", "from": 14, "to": 20, "hint": "A lower neighbour fills up to the level; a higher one is a new wall.", "prompt": "Explain why max(level, height) is pushed and not the height of the cell."}
+      ],
+      "annotations": [
+        {
+          "line": 4,
+          "text": "LeetCode 407. Each of the $m \\cdot n$ cells goes into the heap once: $O(mn \\log(mn))$ time, $O(mn)$ space.",
+          "concepts": {
+            "main": "dsa.trapping-rain-water-ii",
+            "related": ["dsa.min-heap", "dsa.flood-fill"]
+          },
+          "see": {"file": "tr", "label": "one row of bars"}
+        },
+        {
+          "name": "border",
+          "text": "A min-heap of `(level, row, column)`: the closed wall around the cells not reached yet.",
+          "concepts": {"main": "dsa.min-heap"}
+        },
+        {
+          "name": "seen",
+          "text": "Cells that are or were part of the wall. Without it a cell would be filled twice.",
+          "concepts": {"main": "dsa.visited-set"}
+        },
+        {"line": 18, "text": "A filled cell is a wall as high as its water, not as high as its ground."},
+        {
+          "name": "trap_grid",
+          "text": "The water that stays on a grid of heights after rain, filled from the border inwards over the lowest wall. $O(mn \\log(mn))$.",
+          "args": {"heights": "A grid (list of rows) of heights, `0` or more, with at least one cell."},
+          "returns": "How many units of water stay on the grid."
+        }
+      ],
+      "structure": {
+        "id": "illustration-56c670a08caa3d8bcc66bfec1117985a",
+        "title": "trap_grid: the cells inside",
+        "layout": "column",
+        "gap": "lg",
+        "align": "center",
+        "items": [
+          {
+            "kind": "matrix",
+            "id": "m",
+            "label": "heights",
+            "rows": [
+              ["1", "4", "3", "1", "3", "2"],
+              ["3", "2", "1", "3", "2", "4"],
+              ["2", "3", "3", "2", "3", "1"]
+            ]
+          }
+        ],
+        "caption": "Only the four cells in the middle row can hold water. Three of them do, up to level 3: 1 + 2 + 1 = 4.",
+        "highlights": [
+          {
+            "targets": ["m.1.1", "m.1.2", "m.1.4"],
+            "style": "fill"
+          }
+        ]
+      },
+      "recipe": {
+        "id": "illustration-b074066fefc1516533f1fc020fce43ee",
+        "title": "From the border inwards",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "shape": "rect", "title": "Put the border in a min-heap", "text": "(height, row, column)"},
+          {"kind": "box", "id": "s1", "shape": "rect", "title": "Pop the lowest wall", "text": "its height is the level", "tone": "accent"},
+          {"kind": "box", "id": "s2", "shape": "rect", "title": "Each new neighbour", "text": "water += max(0, level - height)", "tone": "good"},
+          {"kind": "box", "id": "s3", "shape": "rect", "title": "Push it", "text": "max(level, height)"}
+        ],
+        "links": [
+          {"from": "s0", "to": "s1"},
+          {"from": "s1", "to": "s2"},
+          {"from": "s2", "to": "s3"}
+        ],
+        "caption": "Two pointers took the lower of two ends. Here the heap finds the lowest of many."
+      },
+      "locations": [
+        {"line": 9, "scene": "trapping-rain-water", "step": "grid", "snapshot": 0, "label": "On a grid · Each number is the height of one cell, seen from above. On the border water runs off, so the border is the first wall. Put it in a min-heap."},
+        {"line": 13, "scene": "trapping-rain-water", "step": "grid", "snapshot": 1, "label": "On a grid · The lowest wall is 1, at row 0, column 0. All its neighbours are known already."},
+        {"line": 17, "scene": "trapping-rain-water", "step": "grid", "snapshot": 2, "label": "On a grid · The lowest wall is 1, at row 0, column 3. Its neighbour at row 1, column 3 is 3: no lower, so dry. It joins the wall, 3 high."},
+        {"line": 13, "scene": "trapping-rain-water", "step": "grid", "snapshot": 3, "label": "On a grid · The lowest wall is 1, at row 2, column 5. All its neighbours are known already."},
+        {"line": 13, "scene": "trapping-rain-water", "step": "grid", "snapshot": 4, "label": "On a grid · The lowest wall is 2, at row 0, column 5. All its neighbours are known already."},
+        {"line": 13, "scene": "trapping-rain-water", "step": "grid", "snapshot": 5, "label": "On a grid · The lowest wall is 2, at row 2, column 0. All its neighbours are known already."},
+        {"line": 13, "scene": "trapping-rain-water", "step": "grid", "snapshot": 6, "label": "On a grid · The lowest wall is 2, at row 2, column 3. All its neighbours are known already."},
+        {"line": 17, "scene": "trapping-rain-water", "step": "grid", "snapshot": 7, "label": "On a grid · The lowest wall is 3, at row 0, column 2. Its neighbour at row 1, column 2 is 1: the water there stands at 3, 2 more. It joins the wall, 3 high."},
+        {"line": 17, "scene": "trapping-rain-water", "step": "grid", "snapshot": 8, "label": "On a grid · The lowest wall is 3, at row 0, column 4. Its neighbour at row 1, column 4 is 2: the water there stands at 3, 1 more. It joins the wall, 3 high."},
+        {"line": 17, "scene": "trapping-rain-water", "step": "grid", "snapshot": 9, "label": "On a grid · The lowest wall is 3, at row 1, column 0. Its neighbour at row 1, column 1 is 2: the water there stands at 3, 1 more. It joins the wall, 3 high."},
+        {"line": 13, "scene": "trapping-rain-water", "step": "grid", "snapshot": 10, "label": "On a grid · Every cell is known now. The rest of the heap comes out, lowest first, with nothing left to fill."},
+        {"line": 19, "scene": "trapping-rain-water", "step": "grid", "snapshot": 11, "label": "On a grid · 4 units. Each of the 18 cells went into the heap once: O(m · n · log(m · n))."}
+      ]
+    },
+    {
       "id": "islands",
       "path": "interview/num_islands.py",
       "language": "python",
@@ -13132,6 +13750,142 @@
         {"id": "new-key", "title": "Use the remainder as the key", "description": "seen now counts remainders. Nothing is subtracted for the look-up: the value looked for is the remainder itself."},
         {"id": "keep-it-small", "title": "Keep only the remainder", "description": "The remainder after the next number depends only on the remainder so far, so the prefix sum need not be kept. The map has at most k entries."},
         {"id": "write-it", "title": "Write it", "description": "The sum of no numbers leaves remainder 0, so the map starts as {0: 1}, as before.", "code": "def subarrays_div_by_k(nums, k):\n    seen = {0: 1}                       # remainder -> how often it has come up\n    rest = count = 0\n    for x in nums:\n        rest = (rest + x) % k\n        count += seen.get(rest, 0)              # equal remainders: the difference divides by k\n        seen[rest] = seen.get(rest, 0) + 1\n    return count"}
+      ]
+    },
+    {
+      "id": "tr-scan-to-maxima",
+      "title": "Scan once, write it down",
+      "intent": "optimize",
+      "from": {"file": "tr-brute", "function": "trap_brute"},
+      "to": {"file": "tr-maxima", "function": "trap_maxima"},
+      "description": "Every bar scans the whole row for its two walls, and neighbours scan almost the same bars. The tallest so far can be carried along in place of a new scan: O(n) time, at the price of two lists.",
+      "concepts": ["dsa.running-extreme", "dsa.trapping-rain-water"],
+      "steps": [
+        {
+          "id": "same-scan",
+          "title": "Find the repeated work",
+          "description": "Which bars does the scan to the left look at for bar 3? And for bar 4?",
+          "leap": {
+            "insight": "The same ones, and one more. The tallest up to bar 4 is the tallest up to bar 3, or bar 4 itself.",
+            "reasoning": "So a maximum over the bars 0 to i follows from the one over 0 to i - 1 with a single comparison.",
+            "expertPrompt": "Ask \"You know the tallest of the first four bars. What do you need to look at to know it for the first five?\" and let the learner find it from the scene. Say the idea outright only when they are stuck or ask.",
+            "verification": "The learner says only the fifth bar.",
+            "visualization": {"focus": "the tallest bar on the left, for two bars in a row", "scene": "trapping-rain-water", "step": "brute-force"}
+          }
+        },
+        {"id": "both-sides", "title": "Do the same from the right", "description": "The tallest from bar i on follows from the one from bar i + 1 on. So this list is filled from the far end."},
+        {"id": "write-it", "title": "Three passes", "description": "Left maxima, right maxima, then min(left[i], right[i]) - height[i] for every bar.", "code": "def trap_maxima(height):\n    n = len(height)\n    left, right = height[:], height[:]\n    for i in range(1, n):\n        left[i] = max(left[i - 1], height[i])           # the tallest up to bar i\n    for i in range(n - 2, -1, -1):\n        right[i] = max(right[i + 1], height[i])         # the tallest from bar i on\n\n    water = 0\n    for i in range(n):\n        water += min(left[i], right[i]) - height[i]\n    return water"}
+      ]
+    },
+    {
+      "id": "tr-maxima-to-pointers",
+      "title": "Drop the lists",
+      "intent": "optimize",
+      "from": {"file": "tr-maxima", "function": "trap_maxima"},
+      "to": {"file": "tr", "function": "trap"},
+      "description": "The left list is read in the order it is written, so one number could replace it. The right list is not. But only the lower wall matters, and which side is lower can be told from the two ends: work inwards from both, and no list is needed.",
+      "concepts": ["dsa.two-pointers", "dsa.running-extreme", "dsa.trapping-rain-water"],
+      "steps": [
+        {
+          "id": "one-number",
+          "title": "Look at how each list is read",
+          "description": "The last pass goes from left to right. Which of the two lists could be replaced by one number kept up to date?",
+          "leap": {
+            "insight": "The left one: left[i] is needed just when it has been worked out. right[i] is written from the other end, so it is not at hand.",
+            "reasoning": "A list that is written and read in the same order holds only one value that matters at a time.",
+            "expertPrompt": "Ask \"In which order is left written, and in which order is it read? And right?\" and let the learner find it from the scene. Say the idea outright only when they are stuck or ask.",
+            "verification": "The learner says left can go, and that right runs the other way.",
+            "visualization": {"focus": "the two lists while the water is added up", "scene": "trapping-rain-water", "step": "maxima"}
+          }
+        },
+        {
+          "id": "lower-wall",
+          "title": "Ask which wall is needed",
+          "description": "The tallest met from the left is 3, and from the right 4, with bars between that nobody has looked at. How high does water stand over the bar at left?",
+          "leap": {
+            "insight": "At 3. The wall on the right is at least 4, whatever lies between, and only the lower wall counts.",
+            "reasoning": "min(a, b) is a as soon as b is known to be at least a. The exact b is not needed.",
+            "expertPrompt": "Ask \"Could a bar in between change the water over this one? Try a very tall one, then a very low one.\" and let the learner find it from the scene. Say the idea outright only when they are stuck or ask.",
+            "verification": "The learner says no for both, and states that the lower side can settle its bar.",
+            "visualization": {"focus": "the two walls and the dark bars between them", "scene": "trapping-rain-water", "step": "insight"}
+          }
+        },
+        {"id": "move-lower", "title": "Move the lower side", "description": "Settle the bar on the side with the lower maximum and move that pointer in. Then ask again: a maximum may have grown, and the other side may be the lower one now."},
+        {"id": "write-it", "title": "Write the one pass", "description": "Update both maxima with the bars at the pointers, then settle one of the two.", "code": "def trap(height):\n    left, right = 0, len(height) - 1\n    high_left = high_right = water = 0\n    while left <= right:\n        high_left = max(high_left, height[left])\n        high_right = max(high_right, height[right])\n        if high_left <= high_right:             # the left side is the lower one\n            water += high_left - height[left]\n            left += 1\n        else:\n            water += high_right - height[right]\n            right -= 1\n    return water"}
+      ]
+    },
+    {
+      "id": "tr-columns-to-layers",
+      "title": "From columns to layers",
+      "intent": "alternative",
+      "from": {"file": "tr-maxima", "function": "trap_maxima"},
+      "to": {"file": "tr-stack", "function": "trap_stack"},
+      "description": "All versions so far add the water over one bar at a time. It can also be cut into flat layers, each between two walls. Then one pass from the left is enough, with the bars that still wait for a right wall on a stack.",
+      "concepts": ["dsa.monotonic-stack", "dsa.trapping-rain-water"],
+      "steps": [
+        {
+          "id": "layers",
+          "title": "Cut it the other way",
+          "description": "Look at the water between bar 0 and bar 4 as flat layers. What does a layer need?",
+          "leap": {
+            "insight": "A floor, a wall on its left and a wall on its right. Its height is the lower wall minus the floor, its width the distance between the walls.",
+            "reasoning": "The layer is complete at the moment its right wall comes. Until then the bars on its left have to wait.",
+            "expertPrompt": "Ask \"Walking from left to right, when do you know for sure how much a dip holds?\" and let the learner find it from the scene. Say the idea outright only when they are stuck or ask.",
+            "verification": "The learner says when a higher bar comes.",
+            "visualization": {"focus": "the layer three bars wide", "scene": "trapping-rain-water", "step": "stack"}
+          }
+        },
+        {
+          "id": "who-waits",
+          "title": "Keep only the bars that matter",
+          "description": "When a bar comes, which earlier ones can still be a wall or a floor later?",
+          "leap": {
+            "insight": "Only those higher than it. A lower or equal one is now behind a wall: it is a floor that has just been closed.",
+            "reasoning": "So the waiting bars get lower and lower, and the ones to remove are always the last to have come: a stack.",
+            "expertPrompt": "Ask \"Bars 0, 2 and 3 are waiting, with heights 3, 2 and 1. Bar 4 is 4 high. Which are finished?\" and let the learner find it from the scene. Say the idea outright only when they are stuck or ask.",
+            "verification": "The learner says all of them, the lowest first.",
+            "visualization": {"focus": "the waiting bars when bar 4 arrives", "scene": "trapping-rain-water", "step": "stack"}
+          }
+        },
+        {"id": "no-left-wall", "title": "Mind the last pop", "description": "If the stack is empty after a pop, there is no wall on the left and nothing is held."},
+        {"id": "write-it", "title": "Write it", "description": "Keep places and not heights on the stack: the width needs them.", "code": "def trap_stack(height):\n    stack = []                          # places of bars that wait for a wall on their right\n    water = 0\n    for i, h in enumerate(height):\n        while stack and height[stack[-1]] <= h:\n            floor = height[stack.pop()]\n            if stack:\n                wall = stack[-1]\n                level = min(height[wall], h)\n                water += (level - floor) * (i - wall - 1)\n        stack.append(i)\n    return water"}
+      ]
+    },
+    {
+      "id": "tr-row-to-grid",
+      "title": "From two ends to a border",
+      "intent": "generalize",
+      "from": {"file": "tr", "function": "trap"},
+      "to": {"file": "tr-grid", "function": "trap_grid"},
+      "description": "On a grid the cells not reached yet are closed in by a whole ring of walls, not by two. The rule stays: the lowest wall decides. A min-heap finds it.",
+      "concepts": ["dsa.trapping-rain-water-ii", "dsa.min-heap", "dsa.flood-fill"],
+      "steps": [
+        {
+          "id": "ring",
+          "title": "Find the two ends of a grid",
+          "description": "In a row, water leaves at two ends. Where does it leave a grid?",
+          "leap": {
+            "insight": "Over the border, all the way round. So the border cells are the first wall.",
+            "reasoning": "The two pointers enclosed the bars not settled yet. Here a closed ring encloses the cells not reached yet, and it moves inwards.",
+            "expertPrompt": "Ask \"Which cells can never hold water?\" and let the learner find it from the scene. Say the idea outright only when they are stuck or ask.",
+            "verification": "The learner says the border cells, and that they close in all the others.",
+            "visualization": {"focus": "the pink border cells", "scene": "trapping-rain-water", "step": "grid"}
+          }
+        },
+        {
+          "id": "lowest",
+          "title": "Go in over the lowest wall",
+          "description": "Which cell of the ring can be used to settle its neighbour for sure?",
+          "leap": {
+            "insight": "The lowest. Every way out from the cells inside crosses the ring, so it goes at least that high.",
+            "reasoning": "With two walls the lower one was found by one comparison. With many, a min-heap gives it.",
+            "expertPrompt": "Ask \"If you start at a wall of 4, and the ring has a gap of height 1 elsewhere, how high does water stand behind the 4?\" and let the learner find it from the scene. Say the idea outright only when they are stuck or ask.",
+            "verification": "The learner sees that the water could leave through the gap, so the lowest wall has to come first.",
+            "visualization": {"focus": "the gold cell", "scene": "trapping-rain-water", "step": "grid"}
+          }
+        },
+        {"id": "new-wall", "title": "Move the ring inwards", "description": "The neighbour joins the ring. Filled up to the level, it is a wall of that level; if it is higher, of its own height: max(level, height)."},
+        {"id": "write-it", "title": "Write it", "description": "A heap of (level, row, column), and a set of the cells that are or were in the ring.", "code": "def trap_grid(heights):\n    rows, cols = len(heights), len(heights[0])\n    border = [(heights[r][c], r, c) for r in range(rows) for c in range(cols)\n              if r in (0, rows - 1) or c in (0, cols - 1)]\n    seen = {(r, c) for _, r, c in border}\n    heapify(border)\n\n    water = 0\n    while border:\n        level, r, c = heappop(border)           # the lowest wall\n        for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):\n            if 0 <= nr < rows and 0 <= nc < cols and (nr, nc) not in seen:\n                seen.add((nr, nc))\n                water += max(0, level - heights[nr][nc])\n                heappush(border, (max(level, heights[nr][nc]), nr, nc))\n    return water"}
       ]
     },
     {
@@ -62304,10 +63058,1349 @@
         ],
         "next": [
           {"id": "number-of-islands", "name": "Next: 12. Number of Islands ▶", "color": "#3c4a5c", "x": 5.6, "y": -4.3}
+        ],
+        "tr_brute": [
+          {
+            "line": 2,
+            "message": "Water can only stand over a bar if there is a higher one on both sides. Take the bars one at a time.",
+            "show": "water = 0",
+            "cell": [0, 6, 0, 0, 0, 0, 0, 0, 6, 0, 6, 0, 6, 0, 0, 6, 6, 6, 0, 6, 6, 6, 6, 6, 6, 0, 6, 6],
+            "bar": [0, 0, 0, 0, 0, 0, 0],
+            "mT": [],
+            "mX": [],
+            "water": 0,
+            "i": null,
+            "h": null,
+            "left": null,
+            "right": null
+          },
+          {
+            "line": 4,
+            "message": "Bar 0 is 3 high. The tallest up to here is 3: the bar itself.",
+            "show": "left = 3     water = 0",
+            "cell": [1, 6, 0, 0, 0, 0, 0, 1, 6, 0, 6, 0, 6, 0, 1, 6, 6, 6, 0, 6, 6, 6, 6, 6, 6, 0, 6, 6],
+            "bar": [1, 0, 0, 0, 0, 0, 0],
+            "mT": ["i"],
+            "mX": [-1.2],
+            "water": 0,
+            "i": 0,
+            "h": 3,
+            "left": 3,
+            "right": null
+          },
+          {
+            "line": 6,
+            "message": "The tallest from here on is 4, bar 4. One of the two is no higher than this bar: the water runs off.",
+            "show": "left = 3     right = 4     water = 0",
+            "cell": [1, 6, 0, 0, 3, 0, 0, 1, 6, 0, 6, 3, 6, 0, 1, 6, 6, 6, 3, 6, 6, 6, 6, 6, 6, 3, 6, 6],
+            "bar": [1, 0, 0, 0, 3, 0, 0],
+            "mT": ["i"],
+            "mX": [-1.2],
+            "water": 0,
+            "i": 0,
+            "h": 3,
+            "left": 3,
+            "right": 4
+          },
+          {
+            "line": 4,
+            "message": "Bar 1 is 0 high. The tallest up to here is 3, bar 0.",
+            "show": "left = 3     water = 0",
+            "cell": [2, 6, 0, 0, 0, 0, 0, 2, 6, 0, 6, 0, 6, 0, 2, 6, 6, 6, 0, 6, 6, 6, 6, 6, 6, 0, 6, 6],
+            "bar": [2, 1, 0, 0, 0, 0, 0],
+            "mT": ["i"],
+            "mX": [-0.2],
+            "water": 0,
+            "i": 1,
+            "h": 0,
+            "left": 3,
+            "right": null
+          },
+          {
+            "line": 6,
+            "message": "The tallest from here on is 4, bar 4. Water stands as high as the lower of the two, 3: 3 - 0 = 3.",
+            "show": "left = 3     right = 4     water = 3",
+            "cell": [2, 5, 0, 0, 3, 0, 0, 2, 5, 0, 6, 3, 6, 0, 2, 5, 6, 6, 3, 6, 6, 6, 6, 6, 6, 3, 6, 6],
+            "bar": [2, 1, 0, 0, 3, 0, 0],
+            "mT": ["i"],
+            "mX": [-0.2],
+            "water": 3,
+            "i": 1,
+            "h": 0,
+            "left": 3,
+            "right": 4
+          },
+          {
+            "line": 4,
+            "message": "Bar 2 is 2 high. The tallest up to here is 3, bar 0.",
+            "show": "left = 3     water = 3",
+            "cell": [2, 4, 1, 0, 0, 0, 0, 2, 4, 1, 6, 0, 6, 0, 2, 4, 6, 6, 0, 6, 6, 6, 6, 6, 6, 0, 6, 6],
+            "bar": [2, 0, 1, 0, 0, 0, 0],
+            "mT": ["i"],
+            "mX": [0.8],
+            "water": 3,
+            "i": 2,
+            "h": 2,
+            "left": 3,
+            "right": null
+          },
+          {
+            "line": 6,
+            "message": "The tallest from here on is 4, bar 4. Water stands as high as the lower of the two, 3: 3 - 2 = 1.",
+            "show": "left = 3     right = 4     water = 4",
+            "cell": [2, 4, 1, 0, 3, 0, 0, 2, 4, 1, 6, 3, 6, 0, 2, 4, 5, 6, 3, 6, 6, 6, 6, 6, 6, 3, 6, 6],
+            "bar": [2, 0, 1, 0, 3, 0, 0],
+            "mT": ["i"],
+            "mX": [0.8],
+            "water": 4,
+            "i": 2,
+            "h": 2,
+            "left": 3,
+            "right": 4
+          },
+          {
+            "line": 4,
+            "message": "Bar 3 is 1 high. The tallest up to here is 3, bar 0.",
+            "show": "left = 3     water = 4",
+            "cell": [2, 4, 0, 1, 0, 0, 0, 2, 4, 0, 6, 0, 6, 0, 2, 4, 4, 6, 0, 6, 6, 6, 6, 6, 6, 0, 6, 6],
+            "bar": [2, 0, 0, 1, 0, 0, 0],
+            "mT": ["i"],
+            "mX": [1.8],
+            "water": 4,
+            "i": 3,
+            "h": 1,
+            "left": 3,
+            "right": null
+          },
+          {
+            "line": 6,
+            "message": "The tallest from here on is 4, bar 4. Water stands as high as the lower of the two, 3: 3 - 1 = 2.",
+            "show": "left = 3     right = 4     water = 6",
+            "cell": [2, 4, 0, 1, 3, 0, 0, 2, 4, 0, 5, 3, 6, 0, 2, 4, 4, 5, 3, 6, 6, 6, 6, 6, 6, 3, 6, 6],
+            "bar": [2, 0, 0, 1, 3, 0, 0],
+            "mT": ["i"],
+            "mX": [1.8],
+            "water": 6,
+            "i": 3,
+            "h": 1,
+            "left": 3,
+            "right": 4
+          },
+          {
+            "line": 4,
+            "message": "Bar 4 is 4 high. The tallest up to here is 4: the bar itself.",
+            "show": "left = 4     water = 6",
+            "cell": [0, 4, 0, 0, 1, 0, 0, 0, 4, 0, 4, 1, 6, 0, 0, 4, 4, 4, 1, 6, 6, 6, 6, 6, 6, 1, 6, 6],
+            "bar": [0, 0, 0, 0, 1, 0, 0],
+            "mT": ["i"],
+            "mX": [2.8],
+            "water": 6,
+            "i": 4,
+            "h": 4,
+            "left": 4,
+            "right": null
+          },
+          {
+            "line": 6,
+            "message": "The tallest from here on is 4: the bar itself. One of the two is no higher than this bar: the water runs off.",
+            "show": "left = 4     right = 4     water = 6",
+            "cell": [0, 4, 0, 0, 1, 0, 0, 0, 4, 0, 4, 1, 6, 0, 0, 4, 4, 4, 1, 6, 6, 6, 6, 6, 6, 1, 6, 6],
+            "bar": [0, 0, 0, 0, 1, 0, 0],
+            "mT": ["i"],
+            "mX": [2.8],
+            "water": 6,
+            "i": 4,
+            "h": 4,
+            "left": 4,
+            "right": 4
+          },
+          {
+            "line": 4,
+            "message": "Bar 5 is 1 high. The tallest up to here is 4, bar 4.",
+            "show": "left = 4     water = 6",
+            "cell": [0, 4, 0, 0, 2, 1, 0, 0, 4, 0, 4, 2, 6, 0, 0, 4, 4, 4, 2, 6, 6, 6, 6, 6, 6, 2, 6, 6],
+            "bar": [0, 0, 0, 0, 2, 1, 0],
+            "mT": ["i"],
+            "mX": [3.8],
+            "water": 6,
+            "i": 5,
+            "h": 1,
+            "left": 4,
+            "right": null
+          },
+          {
+            "line": 6,
+            "message": "The tallest from here on is 2, bar 6. Water stands as high as the lower of the two, 2: 2 - 1 = 1.",
+            "show": "left = 4     right = 2     water = 7",
+            "cell": [0, 4, 0, 0, 2, 1, 3, 0, 4, 0, 4, 2, 5, 3, 0, 4, 4, 4, 2, 6, 6, 6, 6, 6, 6, 2, 6, 6],
+            "bar": [0, 0, 0, 0, 2, 1, 3],
+            "mT": ["i"],
+            "mX": [3.8],
+            "water": 7,
+            "i": 5,
+            "h": 1,
+            "left": 4,
+            "right": 2
+          },
+          {
+            "line": 4,
+            "message": "Bar 6 is 2 high. The tallest up to here is 4, bar 4.",
+            "show": "left = 4     water = 7",
+            "cell": [0, 4, 0, 0, 2, 0, 1, 0, 4, 0, 4, 2, 4, 1, 0, 4, 4, 4, 2, 6, 6, 6, 6, 6, 6, 2, 6, 6],
+            "bar": [0, 0, 0, 0, 2, 0, 1],
+            "mT": ["i"],
+            "mX": [4.8],
+            "water": 7,
+            "i": 6,
+            "h": 2,
+            "left": 4,
+            "right": null
+          },
+          {
+            "line": 6,
+            "message": "The tallest from here on is 2: the bar itself. One of the two is no higher than this bar: the water runs off.",
+            "show": "left = 4     right = 2     water = 7",
+            "cell": [0, 4, 0, 0, 2, 0, 1, 0, 4, 0, 4, 2, 4, 1, 0, 4, 4, 4, 2, 6, 6, 6, 6, 6, 6, 2, 6, 6],
+            "bar": [0, 0, 0, 0, 2, 0, 1],
+            "mT": ["i"],
+            "mX": [4.8],
+            "water": 7,
+            "i": 6,
+            "h": 2,
+            "left": 4,
+            "right": 2
+          },
+          {
+            "line": 7,
+            "message": "7 units. Each of the 7 bars looked at the whole row: 56 looks, O(n²).",
+            "show": "water = 7",
+            "cell": [0, 4, 0, 0, 0, 0, 0, 0, 4, 0, 4, 0, 4, 0, 0, 4, 4, 4, 0, 6, 6, 6, 6, 6, 6, 0, 6, 6],
+            "bar": [0, 0, 0, 0, 0, 0, 0],
+            "mT": [],
+            "mX": [],
+            "water": 7,
+            "i": null,
+            "h": null,
+            "left": null,
+            "right": null
+          }
+        ],
+        "tr_maxima": [
+          {
+            "line": 3,
+            "message": "Every bar asked for the same two things: the tallest so far, from the left and from the right. Write them down once.",
+            "show": "n = 7",
+            "cell": [0, 6, 0, 0, 0, 0, 0, 0, 6, 0, 6, 0, 6, 0, 0, 6, 6, 6, 0, 6, 6, 6, 6, 6, 6, 0, 6, 6],
+            "bar": [0, 0, 0, 0, 0, 0, 0],
+            "mT": [],
+            "mX": [],
+            "vL": ["", "", "", "", "", "", ""],
+            "vR": ["", "", "", "", "", "", ""],
+            "cL": [6, 6, 6, 6, 6, 6, 6],
+            "cR": [6, 6, 6, 6, 6, 6, 6],
+            "left": [3, 0, 2, 1, 4, 1, 2],
+            "right": [3, 0, 2, 1, 4, 1, 2],
+            "water": null,
+            "i": null
+          },
+          {
+            "line": 3,
+            "message": "The first bar has nothing before it: 3.",
+            "show": "left[0] = 3",
+            "cell": [1, 6, 0, 0, 0, 0, 0, 1, 6, 0, 6, 0, 6, 0, 1, 6, 6, 6, 0, 6, 6, 6, 6, 6, 6, 0, 6, 6],
+            "bar": [1, 0, 0, 0, 0, 0, 0],
+            "mT": [],
+            "mX": [],
+            "vL": ["3", "", "", "", "", "", ""],
+            "vR": ["", "", "", "", "", "", ""],
+            "cL": [2, 6, 6, 6, 6, 6, 6],
+            "cR": [6, 6, 6, 6, 6, 6, 6],
+            "left": [3, 0, 2, 1, 4, 1, 2],
+            "right": [3, 0, 2, 1, 4, 1, 2],
+            "water": null,
+            "i": 0
+          },
+          {
+            "line": 5,
+            "message": "max(3, 0) = 3: one comparison, no scan.",
+            "show": "left[1] = 3",
+            "cell": [0, 6, 0, 0, 0, 0, 0, 0, 6, 0, 6, 0, 6, 0, 0, 6, 6, 6, 0, 6, 6, 6, 6, 6, 6, 0, 6, 6],
+            "bar": [0, 1, 0, 0, 0, 0, 0],
+            "mT": [],
+            "mX": [],
+            "vL": ["3", "3", "", "", "", "", ""],
+            "vR": ["", "", "", "", "", "", ""],
+            "cL": [0, 2, 6, 6, 6, 6, 6],
+            "cR": [6, 6, 6, 6, 6, 6, 6],
+            "left": [3, 3, 2, 1, 4, 1, 2],
+            "right": [3, 0, 2, 1, 4, 1, 2],
+            "water": null,
+            "i": 1
+          },
+          {
+            "line": 5,
+            "message": "max(3, 2) = 3: one comparison, no scan.",
+            "show": "left[2] = 3",
+            "cell": [0, 6, 1, 0, 0, 0, 0, 0, 6, 1, 6, 0, 6, 0, 0, 6, 6, 6, 0, 6, 6, 6, 6, 6, 6, 0, 6, 6],
+            "bar": [0, 0, 1, 0, 0, 0, 0],
+            "mT": [],
+            "mX": [],
+            "vL": ["3", "3", "3", "", "", "", ""],
+            "vR": ["", "", "", "", "", "", ""],
+            "cL": [0, 0, 2, 6, 6, 6, 6],
+            "cR": [6, 6, 6, 6, 6, 6, 6],
+            "left": [3, 3, 3, 1, 4, 1, 2],
+            "right": [3, 0, 2, 1, 4, 1, 2],
+            "water": null,
+            "i": 2
+          },
+          {
+            "line": 5,
+            "message": "max(3, 1) = 3: one comparison, no scan.",
+            "show": "left[3] = 3",
+            "cell": [0, 6, 0, 1, 0, 0, 0, 0, 6, 0, 6, 0, 6, 0, 0, 6, 6, 6, 0, 6, 6, 6, 6, 6, 6, 0, 6, 6],
+            "bar": [0, 0, 0, 1, 0, 0, 0],
+            "mT": [],
+            "mX": [],
+            "vL": ["3", "3", "3", "3", "", "", ""],
+            "vR": ["", "", "", "", "", "", ""],
+            "cL": [0, 0, 0, 2, 6, 6, 6],
+            "cR": [6, 6, 6, 6, 6, 6, 6],
+            "left": [3, 3, 3, 3, 4, 1, 2],
+            "right": [3, 0, 2, 1, 4, 1, 2],
+            "water": null,
+            "i": 3
+          },
+          {
+            "line": 5,
+            "message": "max(3, 4) = 4: one comparison, no scan.",
+            "show": "left[4] = 4",
+            "cell": [0, 6, 0, 0, 1, 0, 0, 0, 6, 0, 6, 1, 6, 0, 0, 6, 6, 6, 1, 6, 6, 6, 6, 6, 6, 1, 6, 6],
+            "bar": [0, 0, 0, 0, 1, 0, 0],
+            "mT": [],
+            "mX": [],
+            "vL": ["3", "3", "3", "3", "4", "", ""],
+            "vR": ["", "", "", "", "", "", ""],
+            "cL": [0, 0, 0, 0, 2, 6, 6],
+            "cR": [6, 6, 6, 6, 6, 6, 6],
+            "left": [3, 3, 3, 3, 4, 1, 2],
+            "right": [3, 0, 2, 1, 4, 1, 2],
+            "water": null,
+            "i": 4
+          },
+          {
+            "line": 5,
+            "message": "max(4, 1) = 4: one comparison, no scan.",
+            "show": "left[5] = 4",
+            "cell": [0, 6, 0, 0, 0, 1, 0, 0, 6, 0, 6, 0, 6, 0, 0, 6, 6, 6, 0, 6, 6, 6, 6, 6, 6, 0, 6, 6],
+            "bar": [0, 0, 0, 0, 0, 1, 0],
+            "mT": [],
+            "mX": [],
+            "vL": ["3", "3", "3", "3", "4", "4", ""],
+            "vR": ["", "", "", "", "", "", ""],
+            "cL": [0, 0, 0, 0, 0, 2, 6],
+            "cR": [6, 6, 6, 6, 6, 6, 6],
+            "left": [3, 3, 3, 3, 4, 4, 2],
+            "right": [3, 0, 2, 1, 4, 1, 2],
+            "water": null,
+            "i": 5
+          },
+          {
+            "line": 5,
+            "message": "max(4, 2) = 4: one comparison, no scan.",
+            "show": "left[6] = 4",
+            "cell": [0, 6, 0, 0, 0, 0, 1, 0, 6, 0, 6, 0, 6, 1, 0, 6, 6, 6, 0, 6, 6, 6, 6, 6, 6, 0, 6, 6],
+            "bar": [0, 0, 0, 0, 0, 0, 1],
+            "mT": [],
+            "mX": [],
+            "vL": ["3", "3", "3", "3", "4", "4", "4"],
+            "vR": ["", "", "", "", "", "", ""],
+            "cL": [0, 0, 0, 0, 0, 0, 2],
+            "cR": [6, 6, 6, 6, 6, 6, 6],
+            "left": [3, 3, 3, 3, 4, 4, 4],
+            "right": [3, 0, 2, 1, 4, 1, 2],
+            "water": null,
+            "i": 6
+          },
+          {
+            "line": 3,
+            "message": "Now from the right. The last bar has nothing after it: 2.",
+            "show": "right[6] = 2",
+            "cell": [0, 6, 0, 0, 0, 0, 1, 0, 6, 0, 6, 0, 6, 1, 0, 6, 6, 6, 0, 6, 6, 6, 6, 6, 6, 0, 6, 6],
+            "bar": [0, 0, 0, 0, 0, 0, 1],
+            "mT": [],
+            "mX": [],
+            "vL": ["3", "3", "3", "3", "4", "4", "4"],
+            "vR": ["", "", "", "", "", "", "2"],
+            "cL": [0, 0, 0, 0, 0, 0, 0],
+            "cR": [6, 6, 6, 6, 6, 6, 3],
+            "left": [3, 3, 3, 3, 4, 4, 4],
+            "right": [3, 0, 2, 1, 4, 1, 2],
+            "water": null,
+            "i": 6
+          },
+          {
+            "line": 7,
+            "message": "max(2, 1) = 2.",
+            "show": "right[5] = 2",
+            "cell": [0, 6, 0, 0, 0, 1, 0, 0, 6, 0, 6, 0, 6, 0, 0, 6, 6, 6, 0, 6, 6, 6, 6, 6, 6, 0, 6, 6],
+            "bar": [0, 0, 0, 0, 0, 1, 0],
+            "mT": [],
+            "mX": [],
+            "vL": ["3", "3", "3", "3", "4", "4", "4"],
+            "vR": ["", "", "", "", "", "2", "2"],
+            "cL": [0, 0, 0, 0, 0, 0, 0],
+            "cR": [6, 6, 6, 6, 6, 3, 0],
+            "left": [3, 3, 3, 3, 4, 4, 4],
+            "right": [3, 0, 2, 1, 4, 2, 2],
+            "water": null,
+            "i": 5
+          },
+          {
+            "line": 7,
+            "message": "max(2, 4) = 4.",
+            "show": "right[4] = 4",
+            "cell": [0, 6, 0, 0, 1, 0, 0, 0, 6, 0, 6, 1, 6, 0, 0, 6, 6, 6, 1, 6, 6, 6, 6, 6, 6, 1, 6, 6],
+            "bar": [0, 0, 0, 0, 1, 0, 0],
+            "mT": [],
+            "mX": [],
+            "vL": ["3", "3", "3", "3", "4", "4", "4"],
+            "vR": ["", "", "", "", "4", "2", "2"],
+            "cL": [0, 0, 0, 0, 0, 0, 0],
+            "cR": [6, 6, 6, 6, 3, 0, 0],
+            "left": [3, 3, 3, 3, 4, 4, 4],
+            "right": [3, 0, 2, 1, 4, 2, 2],
+            "water": null,
+            "i": 4
+          },
+          {
+            "line": 7,
+            "message": "max(4, 1) = 4.",
+            "show": "right[3] = 4",
+            "cell": [0, 6, 0, 1, 0, 0, 0, 0, 6, 0, 6, 0, 6, 0, 0, 6, 6, 6, 0, 6, 6, 6, 6, 6, 6, 0, 6, 6],
+            "bar": [0, 0, 0, 1, 0, 0, 0],
+            "mT": [],
+            "mX": [],
+            "vL": ["3", "3", "3", "3", "4", "4", "4"],
+            "vR": ["", "", "", "4", "4", "2", "2"],
+            "cL": [0, 0, 0, 0, 0, 0, 0],
+            "cR": [6, 6, 6, 3, 0, 0, 0],
+            "left": [3, 3, 3, 3, 4, 4, 4],
+            "right": [3, 0, 2, 4, 4, 2, 2],
+            "water": null,
+            "i": 3
+          },
+          {
+            "line": 7,
+            "message": "max(4, 2) = 4.",
+            "show": "right[2] = 4",
+            "cell": [0, 6, 1, 0, 0, 0, 0, 0, 6, 1, 6, 0, 6, 0, 0, 6, 6, 6, 0, 6, 6, 6, 6, 6, 6, 0, 6, 6],
+            "bar": [0, 0, 1, 0, 0, 0, 0],
+            "mT": [],
+            "mX": [],
+            "vL": ["3", "3", "3", "3", "4", "4", "4"],
+            "vR": ["", "", "4", "4", "4", "2", "2"],
+            "cL": [0, 0, 0, 0, 0, 0, 0],
+            "cR": [6, 6, 3, 0, 0, 0, 0],
+            "left": [3, 3, 3, 3, 4, 4, 4],
+            "right": [3, 0, 4, 4, 4, 2, 2],
+            "water": null,
+            "i": 2
+          },
+          {
+            "line": 7,
+            "message": "max(4, 0) = 4.",
+            "show": "right[1] = 4",
+            "cell": [0, 6, 0, 0, 0, 0, 0, 0, 6, 0, 6, 0, 6, 0, 0, 6, 6, 6, 0, 6, 6, 6, 6, 6, 6, 0, 6, 6],
+            "bar": [0, 1, 0, 0, 0, 0, 0],
+            "mT": [],
+            "mX": [],
+            "vL": ["3", "3", "3", "3", "4", "4", "4"],
+            "vR": ["", "4", "4", "4", "4", "2", "2"],
+            "cL": [0, 0, 0, 0, 0, 0, 0],
+            "cR": [6, 3, 0, 0, 0, 0, 0],
+            "left": [3, 3, 3, 3, 4, 4, 4],
+            "right": [3, 4, 4, 4, 4, 2, 2],
+            "water": null,
+            "i": 1
+          },
+          {
+            "line": 7,
+            "message": "max(4, 3) = 4.",
+            "show": "right[0] = 4",
+            "cell": [1, 6, 0, 0, 0, 0, 0, 1, 6, 0, 6, 0, 6, 0, 1, 6, 6, 6, 0, 6, 6, 6, 6, 6, 6, 0, 6, 6],
+            "bar": [1, 0, 0, 0, 0, 0, 0],
+            "mT": [],
+            "mX": [],
+            "vL": ["3", "3", "3", "3", "4", "4", "4"],
+            "vR": ["4", "4", "4", "4", "4", "2", "2"],
+            "cL": [0, 0, 0, 0, 0, 0, 0],
+            "cR": [3, 0, 0, 0, 0, 0, 0],
+            "left": [3, 3, 3, 3, 4, 4, 4],
+            "right": [4, 4, 4, 4, 4, 2, 2],
+            "water": null,
+            "i": 0
+          },
+          {
+            "line": 11,
+            "message": "Bar 0: min(3, 4) - 3 = 0.",
+            "show": "water = 0",
+            "cell": [1, 6, 0, 0, 0, 0, 0, 1, 6, 0, 6, 0, 6, 0, 1, 6, 6, 6, 0, 6, 6, 6, 6, 6, 6, 0, 6, 6],
+            "bar": [1, 0, 0, 0, 0, 0, 0],
+            "mT": [],
+            "mX": [],
+            "vL": ["3", "3", "3", "3", "4", "4", "4"],
+            "vR": ["4", "4", "4", "4", "4", "2", "2"],
+            "cL": [2, 0, 0, 0, 0, 0, 0],
+            "cR": [3, 0, 0, 0, 0, 0, 0],
+            "left": [3, 3, 3, 3, 4, 4, 4],
+            "right": [4, 4, 4, 4, 4, 2, 2],
+            "water": 0,
+            "i": 0
+          },
+          {
+            "line": 11,
+            "message": "Bar 1: min(3, 4) - 0 = 3.",
+            "show": "water = 3",
+            "cell": [0, 5, 0, 0, 0, 0, 0, 0, 5, 0, 6, 0, 6, 0, 0, 5, 6, 6, 0, 6, 6, 6, 6, 6, 6, 0, 6, 6],
+            "bar": [0, 1, 0, 0, 0, 0, 0],
+            "mT": [],
+            "mX": [],
+            "vL": ["3", "3", "3", "3", "4", "4", "4"],
+            "vR": ["4", "4", "4", "4", "4", "2", "2"],
+            "cL": [0, 2, 0, 0, 0, 0, 0],
+            "cR": [0, 3, 0, 0, 0, 0, 0],
+            "left": [3, 3, 3, 3, 4, 4, 4],
+            "right": [4, 4, 4, 4, 4, 2, 2],
+            "water": 3,
+            "i": 1
+          },
+          {
+            "line": 11,
+            "message": "Bar 2: min(3, 4) - 2 = 1.",
+            "show": "water = 4",
+            "cell": [0, 4, 1, 0, 0, 0, 0, 0, 4, 1, 6, 0, 6, 0, 0, 4, 5, 6, 0, 6, 6, 6, 6, 6, 6, 0, 6, 6],
+            "bar": [0, 0, 1, 0, 0, 0, 0],
+            "mT": [],
+            "mX": [],
+            "vL": ["3", "3", "3", "3", "4", "4", "4"],
+            "vR": ["4", "4", "4", "4", "4", "2", "2"],
+            "cL": [0, 0, 2, 0, 0, 0, 0],
+            "cR": [0, 0, 3, 0, 0, 0, 0],
+            "left": [3, 3, 3, 3, 4, 4, 4],
+            "right": [4, 4, 4, 4, 4, 2, 2],
+            "water": 4,
+            "i": 2
+          },
+          {
+            "line": 11,
+            "message": "Bar 3: min(3, 4) - 1 = 2.",
+            "show": "water = 6",
+            "cell": [0, 4, 0, 1, 0, 0, 0, 0, 4, 0, 5, 0, 6, 0, 0, 4, 4, 5, 0, 6, 6, 6, 6, 6, 6, 0, 6, 6],
+            "bar": [0, 0, 0, 1, 0, 0, 0],
+            "mT": [],
+            "mX": [],
+            "vL": ["3", "3", "3", "3", "4", "4", "4"],
+            "vR": ["4", "4", "4", "4", "4", "2", "2"],
+            "cL": [0, 0, 0, 2, 0, 0, 0],
+            "cR": [0, 0, 0, 3, 0, 0, 0],
+            "left": [3, 3, 3, 3, 4, 4, 4],
+            "right": [4, 4, 4, 4, 4, 2, 2],
+            "water": 6,
+            "i": 3
+          },
+          {
+            "line": 11,
+            "message": "Bar 4: min(4, 4) - 4 = 0.",
+            "show": "water = 6",
+            "cell": [0, 4, 0, 0, 1, 0, 0, 0, 4, 0, 4, 1, 6, 0, 0, 4, 4, 4, 1, 6, 6, 6, 6, 6, 6, 1, 6, 6],
+            "bar": [0, 0, 0, 0, 1, 0, 0],
+            "mT": [],
+            "mX": [],
+            "vL": ["3", "3", "3", "3", "4", "4", "4"],
+            "vR": ["4", "4", "4", "4", "4", "2", "2"],
+            "cL": [0, 0, 0, 0, 2, 0, 0],
+            "cR": [0, 0, 0, 0, 3, 0, 0],
+            "left": [3, 3, 3, 3, 4, 4, 4],
+            "right": [4, 4, 4, 4, 4, 2, 2],
+            "water": 6,
+            "i": 4
+          },
+          {
+            "line": 11,
+            "message": "Bar 5: min(4, 2) - 1 = 1.",
+            "show": "water = 7",
+            "cell": [0, 4, 0, 0, 0, 1, 0, 0, 4, 0, 4, 0, 5, 0, 0, 4, 4, 4, 0, 6, 6, 6, 6, 6, 6, 0, 6, 6],
+            "bar": [0, 0, 0, 0, 0, 1, 0],
+            "mT": [],
+            "mX": [],
+            "vL": ["3", "3", "3", "3", "4", "4", "4"],
+            "vR": ["4", "4", "4", "4", "4", "2", "2"],
+            "cL": [0, 0, 0, 0, 0, 2, 0],
+            "cR": [0, 0, 0, 0, 0, 3, 0],
+            "left": [3, 3, 3, 3, 4, 4, 4],
+            "right": [4, 4, 4, 4, 4, 2, 2],
+            "water": 7,
+            "i": 5
+          },
+          {
+            "line": 11,
+            "message": "Bar 6: min(4, 2) - 2 = 0.",
+            "show": "water = 7",
+            "cell": [0, 4, 0, 0, 0, 0, 1, 0, 4, 0, 4, 0, 4, 1, 0, 4, 4, 4, 0, 6, 6, 6, 6, 6, 6, 0, 6, 6],
+            "bar": [0, 0, 0, 0, 0, 0, 1],
+            "mT": [],
+            "mX": [],
+            "vL": ["3", "3", "3", "3", "4", "4", "4"],
+            "vR": ["4", "4", "4", "4", "4", "2", "2"],
+            "cL": [0, 0, 0, 0, 0, 0, 2],
+            "cR": [0, 0, 0, 0, 0, 0, 3],
+            "left": [3, 3, 3, 3, 4, 4, 4],
+            "right": [4, 4, 4, 4, 4, 2, 2],
+            "water": 7,
+            "i": 6
+          },
+          {
+            "line": 12,
+            "message": "7 again, in three passes: O(n) time. The price is two more lists: O(n) space.",
+            "show": "water = 7",
+            "cell": [0, 4, 0, 0, 0, 0, 0, 0, 4, 0, 4, 0, 4, 0, 0, 4, 4, 4, 0, 6, 6, 6, 6, 6, 6, 0, 6, 6],
+            "bar": [0, 0, 0, 0, 0, 0, 0],
+            "mT": [],
+            "mX": [],
+            "vL": ["3", "3", "3", "3", "4", "4", "4"],
+            "vR": ["4", "4", "4", "4", "4", "2", "2"],
+            "cL": [0, 0, 0, 0, 0, 0, 0],
+            "cR": [0, 0, 0, 0, 0, 0, 0],
+            "left": [3, 3, 3, 3, 4, 4, 4],
+            "right": [4, 4, 4, 4, 4, 2, 2],
+            "water": 7,
+            "i": null
+          }
+        ],
+        "tr_two": [
+          {
+            "line": 3,
+            "message": "One pointer at each end, and the tallest bar met so far on each side.",
+            "show": "high_left = 0     high_right = 0     water = 0",
+            "cell": [0, 6, 0, 0, 0, 0, 0, 0, 6, 0, 6, 0, 6, 0, 0, 6, 6, 6, 0, 6, 6, 6, 6, 6, 6, 0, 6, 6],
+            "bar": [0, 0, 0, 0, 0, 0, 0],
+            "mT": ["left", "right"],
+            "mX": [-1.2, 4.8],
+            "left": 0,
+            "right": 6,
+            "high_left": 0,
+            "high_right": 0,
+            "water": 0
+          },
+          {
+            "line": 6,
+            "message": "Tallest met: 3 on the left, 2 on the right. The right is lower: bar 6 can be settled.",
+            "show": "high_left = 3     high_right = 2     water = 0",
+            "cell": [2, 6, 0, 0, 0, 0, 3, 2, 6, 0, 6, 0, 6, 3, 2, 6, 6, 6, 0, 6, 6, 6, 6, 6, 6, 0, 6, 6],
+            "bar": [2, 0, 0, 0, 0, 0, 3],
+            "mT": ["left", "right"],
+            "mX": [-1.2, 4.8],
+            "left": 0,
+            "right": 6,
+            "high_left": 3,
+            "high_right": 2,
+            "water": 0
+          },
+          {
+            "line": 11,
+            "message": "2 - 2 = 0: bar 6 is the wall itself. Move right in.",
+            "show": "high_left = 3     high_right = 2     water = 0",
+            "cell": [2, 6, 0, 0, 0, 0, 1, 2, 6, 0, 6, 0, 6, 1, 2, 6, 6, 6, 0, 6, 6, 6, 6, 6, 6, 0, 6, 6],
+            "bar": [2, 0, 0, 0, 0, 0, 1],
+            "mT": ["left", "right"],
+            "mX": [-1.2, 4.8],
+            "left": 0,
+            "right": 6,
+            "high_left": 3,
+            "high_right": 2,
+            "water": 0
+          },
+          {
+            "line": 6,
+            "message": "Tallest met: 3 on the left, 2 on the right. The right is lower: bar 5 can be settled.",
+            "show": "high_left = 3     high_right = 2     water = 0",
+            "cell": [2, 6, 0, 0, 0, 0, 3, 2, 6, 0, 6, 0, 6, 3, 2, 6, 6, 6, 0, 6, 6, 6, 6, 6, 6, 0, 6, 6],
+            "bar": [2, 0, 0, 0, 0, 0, 3],
+            "mT": ["left", "right"],
+            "mX": [-1.2, 3.8],
+            "left": 0,
+            "right": 5,
+            "high_left": 3,
+            "high_right": 2,
+            "water": 0
+          },
+          {
+            "line": 11,
+            "message": "2 - 1 = 1 over bar 5. Move right in.",
+            "show": "high_left = 3     high_right = 2     water = 1",
+            "cell": [2, 6, 0, 0, 0, 1, 3, 2, 6, 0, 6, 0, 5, 3, 2, 6, 6, 6, 0, 6, 6, 6, 6, 6, 6, 0, 6, 6],
+            "bar": [2, 0, 0, 0, 0, 1, 3],
+            "mT": ["left", "right"],
+            "mX": [-1.2, 3.8],
+            "left": 0,
+            "right": 5,
+            "high_left": 3,
+            "high_right": 2,
+            "water": 1
+          },
+          {
+            "line": 6,
+            "message": "Tallest met: 3 on the left, 4 on the right. The left is lower: bar 0 can be settled.",
+            "show": "high_left = 3     high_right = 4     water = 1",
+            "cell": [2, 6, 0, 0, 3, 0, 0, 2, 6, 0, 6, 3, 4, 0, 2, 6, 6, 6, 3, 6, 6, 6, 6, 6, 6, 3, 6, 6],
+            "bar": [2, 0, 0, 0, 3, 0, 0],
+            "mT": ["left", "right"],
+            "mX": [-1.2, 2.8],
+            "left": 0,
+            "right": 4,
+            "high_left": 3,
+            "high_right": 4,
+            "water": 1
+          },
+          {
+            "line": 8,
+            "message": "3 - 3 = 0: bar 0 is the wall itself. Move left in.",
+            "show": "high_left = 3     high_right = 4     water = 1",
+            "cell": [1, 6, 0, 0, 3, 0, 0, 1, 6, 0, 6, 3, 4, 0, 1, 6, 6, 6, 3, 6, 6, 6, 6, 6, 6, 3, 6, 6],
+            "bar": [1, 0, 0, 0, 3, 0, 0],
+            "mT": ["left", "right"],
+            "mX": [-1.2, 2.8],
+            "left": 0,
+            "right": 4,
+            "high_left": 3,
+            "high_right": 4,
+            "water": 1
+          },
+          {
+            "line": 6,
+            "message": "Tallest met: 3 on the left, 4 on the right. The left is lower: bar 1 can be settled.",
+            "show": "high_left = 3     high_right = 4     water = 1",
+            "cell": [2, 6, 0, 0, 3, 0, 0, 2, 6, 0, 6, 3, 4, 0, 2, 6, 6, 6, 3, 6, 6, 6, 6, 6, 6, 3, 6, 6],
+            "bar": [2, 0, 0, 0, 3, 0, 0],
+            "mT": ["left", "right"],
+            "mX": [-0.2, 2.8],
+            "left": 1,
+            "right": 4,
+            "high_left": 3,
+            "high_right": 4,
+            "water": 1
+          },
+          {
+            "line": 8,
+            "message": "3 - 0 = 3 over bar 1. Move left in.",
+            "show": "high_left = 3     high_right = 4     water = 4",
+            "cell": [2, 5, 0, 0, 3, 0, 0, 2, 5, 0, 6, 3, 4, 0, 2, 5, 6, 6, 3, 6, 6, 6, 6, 6, 6, 3, 6, 6],
+            "bar": [2, 1, 0, 0, 3, 0, 0],
+            "mT": ["left", "right"],
+            "mX": [-0.2, 2.8],
+            "left": 1,
+            "right": 4,
+            "high_left": 3,
+            "high_right": 4,
+            "water": 4
+          },
+          {
+            "line": 6,
+            "message": "Tallest met: 3 on the left, 4 on the right. The left is lower: bar 2 can be settled.",
+            "show": "high_left = 3     high_right = 4     water = 4",
+            "cell": [2, 4, 0, 0, 3, 0, 0, 2, 4, 0, 6, 3, 4, 0, 2, 4, 6, 6, 3, 6, 6, 6, 6, 6, 6, 3, 6, 6],
+            "bar": [2, 0, 0, 0, 3, 0, 0],
+            "mT": ["left", "right"],
+            "mX": [0.8, 2.8],
+            "left": 2,
+            "right": 4,
+            "high_left": 3,
+            "high_right": 4,
+            "water": 4
+          },
+          {
+            "line": 8,
+            "message": "3 - 2 = 1 over bar 2. Move left in.",
+            "show": "high_left = 3     high_right = 4     water = 5",
+            "cell": [2, 4, 1, 0, 3, 0, 0, 2, 4, 1, 6, 3, 4, 0, 2, 4, 5, 6, 3, 6, 6, 6, 6, 6, 6, 3, 6, 6],
+            "bar": [2, 0, 1, 0, 3, 0, 0],
+            "mT": ["left", "right"],
+            "mX": [0.8, 2.8],
+            "left": 2,
+            "right": 4,
+            "high_left": 3,
+            "high_right": 4,
+            "water": 5
+          },
+          {
+            "line": 6,
+            "message": "Tallest met: 3 on the left, 4 on the right. The left is lower: bar 3 can be settled.",
+            "show": "high_left = 3     high_right = 4     water = 5",
+            "cell": [2, 4, 0, 0, 3, 0, 0, 2, 4, 0, 6, 3, 4, 0, 2, 4, 4, 6, 3, 6, 6, 6, 6, 6, 6, 3, 6, 6],
+            "bar": [2, 0, 0, 0, 3, 0, 0],
+            "mT": ["left", "right"],
+            "mX": [1.8, 2.8],
+            "left": 3,
+            "right": 4,
+            "high_left": 3,
+            "high_right": 4,
+            "water": 5
+          },
+          {
+            "line": 8,
+            "message": "3 - 1 = 2 over bar 3. Move left in.",
+            "show": "high_left = 3     high_right = 4     water = 7",
+            "cell": [2, 4, 0, 1, 3, 0, 0, 2, 4, 0, 5, 3, 4, 0, 2, 4, 4, 5, 3, 6, 6, 6, 6, 6, 6, 3, 6, 6],
+            "bar": [2, 0, 0, 1, 3, 0, 0],
+            "mT": ["left", "right"],
+            "mX": [1.8, 2.8],
+            "left": 3,
+            "right": 4,
+            "high_left": 3,
+            "high_right": 4,
+            "water": 7
+          },
+          {
+            "line": 6,
+            "message": "Tallest met: 4 on the left, 4 on the right. Equal, so the left will do: bar 4 can be settled.",
+            "show": "high_left = 4     high_right = 4     water = 7",
+            "cell": [0, 4, 0, 0, 3, 0, 0, 0, 4, 0, 4, 3, 4, 0, 0, 4, 4, 4, 3, 6, 6, 6, 6, 6, 6, 3, 6, 6],
+            "bar": [0, 0, 0, 0, 3, 0, 0],
+            "mT": ["both"],
+            "mX": [2.8],
+            "left": 4,
+            "right": 4,
+            "high_left": 4,
+            "high_right": 4,
+            "water": 7
+          },
+          {
+            "line": 8,
+            "message": "4 - 4 = 0: bar 4 is the wall itself. That was the last bar.",
+            "show": "high_left = 4     high_right = 4     water = 7",
+            "cell": [0, 4, 0, 0, 1, 0, 0, 0, 4, 0, 4, 1, 4, 0, 0, 4, 4, 4, 1, 6, 6, 6, 6, 6, 6, 1, 6, 6],
+            "bar": [0, 0, 0, 0, 1, 0, 0],
+            "mT": ["both"],
+            "mX": [2.8],
+            "left": 4,
+            "right": 4,
+            "high_left": 4,
+            "high_right": 4,
+            "water": 7
+          },
+          {
+            "line": 13,
+            "message": "7, in one pass. Each round settles one bar, and only a few numbers are kept: O(n) time, O(1) space.",
+            "show": "high_left = 4     high_right = 4     water = 7",
+            "cell": [0, 4, 0, 0, 0, 0, 0, 0, 4, 0, 4, 0, 4, 0, 0, 4, 4, 4, 0, 6, 6, 6, 6, 6, 6, 0, 6, 6],
+            "bar": [0, 0, 0, 0, 0, 0, 0],
+            "mT": [],
+            "mX": [],
+            "left": 5,
+            "right": 4,
+            "high_left": 4,
+            "high_right": 4,
+            "water": 7
+          }
+        ],
+        "tr_stack": [
+          {
+            "line": 3,
+            "message": "Fill the water in flat layers this time. Bars wait on a stack until a wall comes that is at least as high.",
+            "show": "water = 0",
+            "cell": [0, 6, 0, 0, 0, 0, 0, 0, 6, 0, 6, 0, 6, 0, 0, 6, 6, 6, 0, 6, 6, 6, 6, 6, 6, 0, 6, 6],
+            "bar": [0, 0, 0, 0, 0, 0, 0],
+            "mT": [],
+            "mX": [],
+            "i": null,
+            "stack": [],
+            "water": 0,
+            "vS": [],
+            "popped": null,
+            "h": null,
+            "floor": null,
+            "wall": null,
+            "level": null
+          },
+          {
+            "line": 11,
+            "message": "Bar 0, 3 high, now waits. It is the only one.",
+            "show": "water = 0",
+            "cell": [1, 6, 0, 0, 0, 0, 0, 1, 6, 0, 6, 0, 6, 0, 1, 6, 6, 6, 0, 6, 6, 6, 6, 6, 6, 0, 6, 6],
+            "bar": [1, 0, 0, 0, 0, 0, 0],
+            "mT": ["i"],
+            "mX": [-1.2],
+            "i": 0,
+            "stack": [0],
+            "water": 0,
+            "vS": ["0"],
+            "popped": null,
+            "h": 3,
+            "floor": null,
+            "wall": null,
+            "level": null
+          },
+          {
+            "line": 11,
+            "message": "Bar 1, 0 high, now waits. The waiting bars get lower to the right.",
+            "show": "water = 0",
+            "cell": [2, 6, 0, 0, 0, 0, 0, 2, 6, 0, 6, 0, 6, 0, 2, 6, 6, 6, 0, 6, 6, 6, 6, 6, 6, 0, 6, 6],
+            "bar": [2, 1, 0, 0, 0, 0, 0],
+            "mT": ["i"],
+            "mX": [-0.2],
+            "i": 1,
+            "stack": [0, 1],
+            "water": 0,
+            "vS": ["0", "1"],
+            "popped": null,
+            "h": 0,
+            "floor": null,
+            "wall": null,
+            "level": null
+          },
+          {
+            "line": 10,
+            "message": "Bar 2 (2 high) closes a dip. Floor 0, walls 3 and 2: a layer 2 units high and 1 wide, 2 more.",
+            "show": "water = 2",
+            "cell": [2, 5, 1, 0, 0, 0, 0, 2, 5, 1, 6, 0, 6, 0, 2, 6, 6, 6, 0, 6, 6, 6, 6, 6, 6, 0, 6, 6],
+            "bar": [2, 3, 1, 0, 0, 0, 0],
+            "mT": ["i"],
+            "mX": [0.8],
+            "i": 2,
+            "stack": [0],
+            "water": 2,
+            "vS": ["0"],
+            "popped": null,
+            "h": 2,
+            "floor": 0,
+            "wall": 0,
+            "level": 2
+          },
+          {
+            "line": 11,
+            "message": "Bar 2, 2 high, now waits. The waiting bars get lower to the right.",
+            "show": "water = 2",
+            "cell": [2, 4, 1, 0, 0, 0, 0, 2, 4, 1, 6, 0, 6, 0, 2, 6, 6, 6, 0, 6, 6, 6, 6, 6, 6, 0, 6, 6],
+            "bar": [2, 0, 1, 0, 0, 0, 0],
+            "mT": ["i"],
+            "mX": [0.8],
+            "i": 2,
+            "stack": [0, 2],
+            "water": 2,
+            "vS": ["0", "2"],
+            "popped": null,
+            "h": 2,
+            "floor": null,
+            "wall": null,
+            "level": null
+          },
+          {
+            "line": 11,
+            "message": "Bar 3, 1 high, now waits. The waiting bars get lower to the right.",
+            "show": "water = 2",
+            "cell": [2, 4, 2, 1, 0, 0, 0, 2, 4, 2, 6, 0, 6, 0, 2, 6, 6, 6, 0, 6, 6, 6, 6, 6, 6, 0, 6, 6],
+            "bar": [2, 0, 2, 1, 0, 0, 0],
+            "mT": ["i"],
+            "mX": [1.8],
+            "i": 3,
+            "stack": [0, 2, 3],
+            "water": 2,
+            "vS": ["0", "2", "3"],
+            "popped": null,
+            "h": 1,
+            "floor": null,
+            "wall": null,
+            "level": null
+          },
+          {
+            "line": 10,
+            "message": "Bar 4 (4 high) closes a dip. Floor 1, walls 2 and 4: a layer 1 unit high and 1 wide, 1 more.",
+            "show": "water = 3",
+            "cell": [2, 4, 2, 3, 1, 0, 0, 2, 4, 2, 5, 1, 6, 0, 2, 6, 6, 6, 1, 6, 6, 6, 6, 6, 6, 1, 6, 6],
+            "bar": [2, 0, 2, 3, 1, 0, 0],
+            "mT": ["i"],
+            "mX": [2.8],
+            "i": 4,
+            "stack": [0, 2],
+            "water": 3,
+            "vS": ["0", "2"],
+            "popped": null,
+            "h": 4,
+            "floor": 1,
+            "wall": 2,
+            "level": 2
+          },
+          {
+            "line": 10,
+            "message": "Bar 4 (4 high) closes a dip. Floor 2, walls 3 and 4: a layer 1 unit high and 3 wide, 3 more.",
+            "show": "water = 6",
+            "cell": [2, 4, 3, 0, 1, 0, 0, 2, 4, 3, 4, 1, 6, 0, 2, 5, 5, 5, 1, 6, 6, 6, 6, 6, 6, 1, 6, 6],
+            "bar": [2, 0, 3, 0, 1, 0, 0],
+            "mT": ["i"],
+            "mX": [2.8],
+            "i": 4,
+            "stack": [0],
+            "water": 6,
+            "vS": ["0"],
+            "popped": null,
+            "h": 4,
+            "floor": 2,
+            "wall": 0,
+            "level": 3
+          },
+          {
+            "line": 6,
+            "message": "Bar 4 is 4 high. Take bar 0 off: nothing is left of it to hold water in.",
+            "show": "water = 6",
+            "cell": [3, 4, 0, 0, 1, 0, 0, 3, 4, 0, 4, 1, 6, 0, 3, 4, 4, 4, 1, 6, 6, 6, 6, 6, 6, 1, 6, 6],
+            "bar": [3, 0, 0, 0, 1, 0, 0],
+            "mT": ["i"],
+            "mX": [2.8],
+            "i": 4,
+            "stack": [],
+            "water": 6,
+            "vS": [],
+            "popped": null,
+            "h": 4,
+            "floor": 3,
+            "wall": null,
+            "level": null
+          },
+          {
+            "line": 11,
+            "message": "Bar 4, 4 high, now waits. It is the only one.",
+            "show": "water = 6",
+            "cell": [0, 4, 0, 0, 1, 0, 0, 0, 4, 0, 4, 1, 6, 0, 0, 4, 4, 4, 1, 6, 6, 6, 6, 6, 6, 1, 6, 6],
+            "bar": [0, 0, 0, 0, 1, 0, 0],
+            "mT": ["i"],
+            "mX": [2.8],
+            "i": 4,
+            "stack": [4],
+            "water": 6,
+            "vS": ["4"],
+            "popped": null,
+            "h": 4,
+            "floor": null,
+            "wall": null,
+            "level": null
+          },
+          {
+            "line": 11,
+            "message": "Bar 5, 1 high, now waits. The waiting bars get lower to the right.",
+            "show": "water = 6",
+            "cell": [0, 4, 0, 0, 2, 1, 0, 0, 4, 0, 4, 2, 6, 0, 0, 4, 4, 4, 2, 6, 6, 6, 6, 6, 6, 2, 6, 6],
+            "bar": [0, 0, 0, 0, 2, 1, 0],
+            "mT": ["i"],
+            "mX": [3.8],
+            "i": 5,
+            "stack": [4, 5],
+            "water": 6,
+            "vS": ["4", "5"],
+            "popped": null,
+            "h": 1,
+            "floor": null,
+            "wall": null,
+            "level": null
+          },
+          {
+            "line": 10,
+            "message": "Bar 6 (2 high) closes a dip. Floor 1, walls 4 and 2: a layer 1 unit high and 1 wide, 1 more.",
+            "show": "water = 7",
+            "cell": [0, 4, 0, 0, 2, 3, 1, 0, 4, 0, 4, 2, 5, 1, 0, 4, 4, 4, 2, 6, 6, 6, 6, 6, 6, 2, 6, 6],
+            "bar": [0, 0, 0, 0, 2, 3, 1],
+            "mT": ["i"],
+            "mX": [4.8],
+            "i": 6,
+            "stack": [4],
+            "water": 7,
+            "vS": ["4"],
+            "popped": null,
+            "h": 2,
+            "floor": 1,
+            "wall": 4,
+            "level": 2
+          },
+          {
+            "line": 11,
+            "message": "Bar 6, 2 high, now waits. The waiting bars get lower to the right.",
+            "show": "water = 7",
+            "cell": [0, 4, 0, 0, 2, 0, 1, 0, 4, 0, 4, 2, 4, 1, 0, 4, 4, 4, 2, 6, 6, 6, 6, 6, 6, 2, 6, 6],
+            "bar": [0, 0, 0, 0, 2, 0, 1],
+            "mT": ["i"],
+            "mX": [4.8],
+            "i": 6,
+            "stack": [4, 6],
+            "water": 7,
+            "vS": ["4", "6"],
+            "popped": null,
+            "h": 2,
+            "floor": null,
+            "wall": null,
+            "level": null
+          },
+          {
+            "line": 12,
+            "message": "7. The bars still waiting never met a bar on their right that was as high. Each bar went on once and came off at most once: O(n).",
+            "show": "water = 7",
+            "cell": [0, 4, 0, 0, 2, 0, 2, 0, 4, 0, 4, 2, 4, 2, 0, 4, 4, 4, 2, 6, 6, 6, 6, 6, 6, 2, 6, 6],
+            "bar": [0, 0, 0, 0, 2, 0, 2],
+            "mT": [],
+            "mX": [],
+            "i": null,
+            "stack": [4, 6],
+            "water": 7,
+            "vS": ["4", "6"],
+            "popped": null,
+            "h": null,
+            "floor": null,
+            "wall": null,
+            "level": null
+          }
+        ],
+        "tr_grid": [
+          {
+            "line": 9,
+            "message": "Each number is the height of one cell, seen from above. On the border water runs off, so the border is the first wall. Put it in a min-heap.",
+            "show": "water = 0     14 cells in the heap",
+            "cell": [2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 2],
+            "text": ["1", "4", "3", "1", "3", "2", "3", "2", "1", "3", "2", "4", "2", "3", "3", "2", "3", "1"],
+            "heap": ["1", "1", "1", "2", "2", "2", "3", "3", "3", "3", "3", "3", "4", "4"],
+            "water": 0,
+            "level": null,
+            "r": null,
+            "c": null,
+            "nr": null,
+            "nc": null
+          },
+          {
+            "line": 13,
+            "message": "The lowest wall is 1, at row 0, column 0. All its neighbours are known already.",
+            "show": "level = 1     water = 0",
+            "cell": [1, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 2],
+            "text": ["1", "4", "3", "1", "3", "2", "3", "2", "1", "3", "2", "4", "2", "3", "3", "2", "3", "1"],
+            "heap": ["1", "1", "2", "2", "2", "3", "3", "3", "3", "3", "3", "4", "4"],
+            "water": 0,
+            "level": 1,
+            "r": 0,
+            "c": 0,
+            "nr": null,
+            "nc": null
+          },
+          {
+            "line": 17,
+            "message": "The lowest wall is 1, at row 0, column 3. Its neighbour at row 1, column 3 is 3: no lower, so dry. It joins the wall, 3 high.",
+            "show": "level = 1     water = 0",
+            "cell": [7, 2, 2, 1, 2, 2, 2, 0, 0, 2, 0, 2, 2, 2, 2, 2, 2, 2],
+            "text": ["1", "4", "3", "1", "3", "2", "3", "2", "1", "3", "2", "4", "2", "3", "3", "2", "3", "1"],
+            "heap": ["1", "2", "2", "2", "3", "3", "3", "3", "3", "3", "3", "4", "4"],
+            "water": 0,
+            "level": 1,
+            "r": 0,
+            "c": 3,
+            "nr": 1,
+            "nc": 3
+          },
+          {
+            "line": 13,
+            "message": "The lowest wall is 1, at row 2, column 5. All its neighbours are known already.",
+            "show": "level = 1     water = 0",
+            "cell": [7, 2, 2, 7, 2, 2, 2, 0, 0, 2, 0, 2, 2, 2, 2, 2, 2, 1],
+            "text": ["1", "4", "3", "1", "3", "2", "3", "2", "1", "3", "2", "4", "2", "3", "3", "2", "3", "1"],
+            "heap": ["2", "2", "2", "3", "3", "3", "3", "3", "3", "3", "4", "4"],
+            "water": 0,
+            "level": 1,
+            "r": 2,
+            "c": 5,
+            "nr": null,
+            "nc": null
+          },
+          {
+            "line": 13,
+            "message": "The lowest wall is 2, at row 0, column 5. All its neighbours are known already.",
+            "show": "level = 2     water = 0",
+            "cell": [7, 2, 2, 7, 2, 1, 2, 0, 0, 2, 0, 2, 2, 2, 2, 2, 2, 7],
+            "text": ["1", "4", "3", "1", "3", "2", "3", "2", "1", "3", "2", "4", "2", "3", "3", "2", "3", "1"],
+            "heap": ["2", "2", "3", "3", "3", "3", "3", "3", "3", "4", "4"],
+            "water": 0,
+            "level": 2,
+            "r": 0,
+            "c": 5,
+            "nr": null,
+            "nc": null
+          },
+          {
+            "line": 13,
+            "message": "The lowest wall is 2, at row 2, column 0. All its neighbours are known already.",
+            "show": "level = 2     water = 0",
+            "cell": [7, 2, 2, 7, 2, 7, 2, 0, 0, 2, 0, 2, 1, 2, 2, 2, 2, 7],
+            "text": ["1", "4", "3", "1", "3", "2", "3", "2", "1", "3", "2", "4", "2", "3", "3", "2", "3", "1"],
+            "heap": ["2", "3", "3", "3", "3", "3", "3", "3", "4", "4"],
+            "water": 0,
+            "level": 2,
+            "r": 2,
+            "c": 0,
+            "nr": null,
+            "nc": null
+          },
+          {
+            "line": 13,
+            "message": "The lowest wall is 2, at row 2, column 3. All its neighbours are known already.",
+            "show": "level = 2     water = 0",
+            "cell": [7, 2, 2, 7, 2, 7, 2, 0, 0, 2, 0, 2, 7, 2, 2, 1, 2, 7],
+            "text": ["1", "4", "3", "1", "3", "2", "3", "2", "1", "3", "2", "4", "2", "3", "3", "2", "3", "1"],
+            "heap": ["3", "3", "3", "3", "3", "3", "3", "4", "4"],
+            "water": 0,
+            "level": 2,
+            "r": 2,
+            "c": 3,
+            "nr": null,
+            "nc": null
+          },
+          {
+            "line": 17,
+            "message": "The lowest wall is 3, at row 0, column 2. Its neighbour at row 1, column 2 is 1: the water there stands at 3, 2 more. It joins the wall, 3 high.",
+            "show": "level = 3     water = 2",
+            "cell": [7, 2, 1, 7, 2, 7, 2, 0, 4, 2, 0, 2, 7, 2, 2, 7, 2, 7],
+            "text": ["1", "4", "3", "1", "3", "2", "3", "2", "1+2", "3", "2", "4", "2", "3", "3", "2", "3", "1"],
+            "heap": ["3", "3", "3", "3", "3", "3", "3", "4", "4"],
+            "water": 2,
+            "level": 3,
+            "r": 0,
+            "c": 2,
+            "nr": 1,
+            "nc": 2
+          },
+          {
+            "line": 17,
+            "message": "The lowest wall is 3, at row 0, column 4. Its neighbour at row 1, column 4 is 2: the water there stands at 3, 1 more. It joins the wall, 3 high.",
+            "show": "level = 3     water = 3",
+            "cell": [7, 2, 7, 7, 1, 7, 2, 0, 2, 2, 4, 2, 7, 2, 2, 7, 2, 7],
+            "text": ["1", "4", "3", "1", "3", "2", "3", "2", "1+2", "3", "2+1", "4", "2", "3", "3", "2", "3", "1"],
+            "heap": ["3", "3", "3", "3", "3", "3", "3", "4", "4"],
+            "water": 3,
+            "level": 3,
+            "r": 0,
+            "c": 4,
+            "nr": 1,
+            "nc": 4
+          },
+          {
+            "line": 17,
+            "message": "The lowest wall is 3, at row 1, column 0. Its neighbour at row 1, column 1 is 2: the water there stands at 3, 1 more. It joins the wall, 3 high.",
+            "show": "level = 3     water = 4",
+            "cell": [7, 2, 7, 7, 7, 7, 1, 4, 2, 2, 2, 2, 7, 2, 2, 7, 2, 7],
+            "text": ["1", "4", "3", "1", "3", "2", "3", "2+1", "1+2", "3", "2+1", "4", "2", "3", "3", "2", "3", "1"],
+            "heap": ["3", "3", "3", "3", "3", "3", "3", "4", "4"],
+            "water": 4,
+            "level": 3,
+            "r": 1,
+            "c": 0,
+            "nr": 1,
+            "nc": 1
+          },
+          {
+            "line": 13,
+            "message": "Every cell is known now. The rest of the heap comes out, lowest first, with nothing left to fill.",
+            "show": "level = 3     water = 4",
+            "cell": [7, 2, 7, 7, 7, 7, 7, 1, 2, 2, 2, 2, 7, 2, 2, 7, 2, 7],
+            "text": ["1", "4", "3", "1", "3", "2", "3", "2+1", "1+2", "3", "2+1", "4", "2", "3", "3", "2", "3", "1"],
+            "heap": ["3", "3", "3", "3", "3", "3", "4", "4"],
+            "water": 4,
+            "level": 3,
+            "r": 1,
+            "c": 1,
+            "nr": null,
+            "nc": null
+          },
+          {
+            "line": 19,
+            "message": "4 units. Each of the 18 cells went into the heap once: O(m · n · log(m · n)).",
+            "show": "water = 4",
+            "cell": [7, 7, 7, 7, 7, 7, 7, 8, 8, 7, 8, 7, 7, 7, 7, 7, 7, 7],
+            "text": ["1", "4", "3", "1", "3", "2", "3", "2+1", "1+2", "3", "2+1", "4", "2", "3", "3", "2", "3", "1"],
+            "heap": [],
+            "water": 4,
+            "level": null,
+            "r": null,
+            "c": null,
+            "nr": null,
+            "nc": null
+          }
+        ],
+        "tr_height": [
+          {"t": "3", "h": 3, "l": 3, "r": 4, "li": 0, "ri": 4},
+          {"t": "0", "h": 0, "l": 3, "r": 4, "li": 0, "ri": 4},
+          {"t": "2", "h": 2, "l": 3, "r": 4, "li": 0, "ri": 4},
+          {"t": "1", "h": 1, "l": 3, "r": 4, "li": 0, "ri": 4},
+          {"t": "4", "h": 4, "l": 4, "r": 4, "li": 4, "ri": 4},
+          {"t": "1", "h": 1, "l": 4, "r": 2, "li": 4, "ri": 6},
+          {"t": "2", "h": 2, "l": 4, "r": 2, "li": 4, "ri": 6}
+        ],
+        "tr_cells": [
+          {"x": -1.2, "y": 2.75, "i": 0, "v": 0, "h": 3},
+          {"x": -0.2, "y": 2.75, "i": 1, "v": 0, "h": 0},
+          {"x": 0.8, "y": 2.75, "i": 2, "v": 0, "h": 2},
+          {"x": 1.8, "y": 2.75, "i": 3, "v": 0, "h": 1},
+          {"x": 2.8, "y": 2.75, "i": 4, "v": 0, "h": 4},
+          {"x": 3.8, "y": 2.75, "i": 5, "v": 0, "h": 1},
+          {"x": 4.8, "y": 2.75, "i": 6, "v": 0, "h": 2},
+          {"x": -1.2, "y": 3.75, "i": 0, "v": 1, "h": 3},
+          {"x": -0.2, "y": 3.75, "i": 1, "v": 1, "h": 0},
+          {"x": 0.8, "y": 3.75, "i": 2, "v": 1, "h": 2},
+          {"x": 1.8, "y": 3.75, "i": 3, "v": 1, "h": 1},
+          {"x": 2.8, "y": 3.75, "i": 4, "v": 1, "h": 4},
+          {"x": 3.8, "y": 3.75, "i": 5, "v": 1, "h": 1},
+          {"x": 4.8, "y": 3.75, "i": 6, "v": 1, "h": 2},
+          {"x": -1.2, "y": 4.75, "i": 0, "v": 2, "h": 3},
+          {"x": -0.2, "y": 4.75, "i": 1, "v": 2, "h": 0},
+          {"x": 0.8, "y": 4.75, "i": 2, "v": 2, "h": 2},
+          {"x": 1.8, "y": 4.75, "i": 3, "v": 2, "h": 1},
+          {"x": 2.8, "y": 4.75, "i": 4, "v": 2, "h": 4},
+          {"x": 3.8, "y": 4.75, "i": 5, "v": 2, "h": 1},
+          {"x": 4.8, "y": 4.75, "i": 6, "v": 2, "h": 2},
+          {"x": -1.2, "y": 5.75, "i": 0, "v": 3, "h": 3},
+          {"x": -0.2, "y": 5.75, "i": 1, "v": 3, "h": 0},
+          {"x": 0.8, "y": 5.75, "i": 2, "v": 3, "h": 2},
+          {"x": 1.8, "y": 5.75, "i": 3, "v": 3, "h": 1},
+          {"x": 2.8, "y": 5.75, "i": 4, "v": 3, "h": 4},
+          {"x": 3.8, "y": 5.75, "i": 5, "v": 3, "h": 1},
+          {"x": 4.8, "y": 5.75, "i": 6, "v": 3, "h": 2}
+        ],
+        "tr_grid_cells": [
+          {"x": -1.2, "y": 5.4},
+          {"x": 0.0, "y": 5.4},
+          {"x": 1.2, "y": 5.4},
+          {"x": 2.4, "y": 5.4},
+          {"x": 3.6, "y": 5.4},
+          {"x": 4.8, "y": 5.4},
+          {"x": -1.2, "y": 4.2},
+          {"x": 0.0, "y": 4.2},
+          {"x": 1.2, "y": 4.2},
+          {"x": 2.4, "y": 4.2},
+          {"x": 3.6, "y": 4.2},
+          {"x": 4.8, "y": 4.2},
+          {"x": -1.2, "y": 3.0},
+          {"x": 0.0, "y": 3.0},
+          {"x": 1.2, "y": 3.0},
+          {"x": 2.4, "y": 3.0},
+          {"x": 3.6, "y": 3.0},
+          {"x": 4.8, "y": 3.0}
+        ],
+        "tr_tone": [
+          {"c": "#8296ad"},
+          {"c": "#f1c65b"},
+          {"c": "#e67db0"},
+          {"c": "#ba8bea"},
+          {"c": "#3f8fdc"},
+          {"c": "#8fd3ff"},
+          {"c": "#2c3b4e"},
+          {"c": "#2c3b4e"},
+          {"c": "#2b5f96"}
         ]
       },
-      "markdown": "# 11. Trapping Rain Water\n\n**Learn first** (asked at several companies; each anchors a pattern that comes back) · **Difficulty:** Hard · **Pattern:** Two pointers (or prefix maxima)\n\n**Why it is here.** Google and Apple. The leap from prefix maxima to two pointers is a classic interview progression from O(n) space to O(1).\n\n## Asked at\n\n| Company | As asked | Level | Round | Reported | Evidence |\n| --- | --- | --- | --- | --- | --- |\n| Google | Trapping Rain Water | L4 | Onsite coding | 2024–2026 | Frequency list |\n| Apple | Trapping Rain Water | ~ICT3–ICT4 | Onsite coding | 2026 | Frequency list |\n\n## Problems\n\n- LeetCode 42: Trapping Rain Water\n\n## Follow-ups interviewers ask\n\n- Monotonic stack version\n- In 2-D (LC 407, heap)\n\n## Already in AlgeBench\n\n- Optimization: Trapping Rain Water\n\n## The steps of this scene\n\n1. **The problem**: How much water do the bars hold after rain?\n2. **Brute force first**: For each bar, scan left and right for the tallest: O(n²).\n3. **The insight**: Water over a bar is min(tallest left, tallest right) − its height; the lower side alone decides.\n4. **The optimal solution**: Two pointers move in from the lower side, each keeping its running maximum: O(n) time, O(1) space.\n5. **Practice next**: Related problems that use the same pattern, easiest first.\n\n*The steps are laid out; their visualizations are coming.*\n\n**Next:** 12. Number of Islands.",
-      "prompt": "Interview question 11 of the study list: Trapping Rain Water. Pattern: Two pointers (or prefix maxima). Asked at Google, Apple. Google and Apple. The leap from prefix maxima to two pointers is a classic interview progression from O(n) space to O(1). Help the learner solve it the way an interview runs: clarify, brute force, the insight, the optimal solution, then the follow-ups (Monotonic stack version; In 2-D (LC 407, heap)).",
+      "markdown": "# 11. Trapping Rain Water\n\n**Learn first** (asked at several companies; each anchors a pattern that comes back) · **Difficulty:** Hard · **Pattern:** Two pointers (or prefix maxima)\n\n**Why it is here.** Google and Apple. The leap from prefix maxima to two pointers is a classic interview progression from O(n) space to O(1).\n\n## Asked at\n\n| Company | As asked | Level | Round | Reported | Evidence |\n| --- | --- | --- | --- | --- | --- |\n| Google | Trapping Rain Water | L4 | Onsite coding | 2024–2026 | Frequency list |\n| Apple | Trapping Rain Water | ~ICT3–ICT4 | Onsite coding | 2026 | Frequency list |\n\n## Problems\n\n- LeetCode 42: Trapping Rain Water\n\n## Follow-ups interviewers ask\n\n- The same with a monotonic stack\n- On a grid (LC 407, min-heap)\n\n## Already in AlgeBench\n\n- Optimization: Trapping Rain Water\n\n## The steps of this scene\n\n1. **The problem**: How much water do the bars hold after rain?\n2. **Brute force first**: For each bar, scan left and right for the tallest: O(n²).\n3. **Write the tallest down**: One pass from each side gives both walls of every bar: O(n) time, O(n) space.\n4. **The insight**: The lower of the two walls sets the level, so the side with the lower one can settle its bar without seeing the rest.\n5. **The optimal solution**: Two pointers move in from the lower side, each keeping its running maximum: O(n) time, O(1) space.\n6. **Follow-up: with a stack**: Bars wait on a stack; a higher one closes a dip and fills one flat layer.\n7. **Follow-up: on a grid**: From the border inwards, always over the lowest wall: a min-heap (LC 407).\n8. **Practice next**: Related problems that use the same pattern, easiest first.\n\n*Each step plays its part: use the slider or ▶ to step through a run, with the code following in the Code panel.*\n\n**Next:** 12. Number of Islands.",
+      "prompt": "Interview question 11 of the study list: Trapping Rain Water. Pattern: Two pointers (or prefix maxima). Asked at Google, Apple. Google and Apple. The leap from prefix maxima to two pointers is a classic interview progression from O(n) space to O(1). Help the learner solve it the way an interview runs: clarify, brute force, the insight, the optimal solution, then the follow-ups (The same with a monotonic stack; On a grid (LC 407, min-heap)).",
       "elements": [
         {
           "id": "grid",
@@ -62443,98 +64536,975 @@
       ],
       "steps": [
         {
+          "camera": {
+            "position": [1.8, 0.4, 13.5],
+            "target": [1.8, 0.4, 0]
+          },
           "id": "problem",
           "title": "The problem",
-          "description": "How much water do the bars hold after rain? *(Visualization coming.)*",
-          "prompt": "Interview question: Trapping Rain Water (Two pointers (or prefix maxima)). Teach this step, \"The problem\": How much water do the bars hold after rain? Ask the learner to predict before you explain, and keep to this step.",
+          "description": "Bars stand side by side, each one unit wide. It rains, and what can run off runs off. How many units of water stay between the bars (LC 42)?",
+          "prompt": "Teach LeetCode 42 from this picture. Have the learner point at where water can stand and guess how much before going on; do not give the number. Agree on the details: every bar is one unit wide, heights are 0 or more, and water runs off at both ends. Then steer from \"how large is this puddle?\" to the better question: how much water stands over this one bar?",
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
           "add": [
             {
-              "id": "step-problem",
+              "id": "grid",
+              "type": "grid",
+              "plane": "xy",
+              "range": [
+                [-7, 10],
+                [-5, 5]
+              ],
+              "divisions": [17, 10],
+              "opacity": 0.09
+            },
+            {
+              "id": "tr-bars",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "28",
+              "valueExpr": "''",
+              "itemType": "string",
+              "positionExpr": ["dataTable('tr_cells', idx, 'x')", "dataTable('tr_cells', idx, 'y')", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 0.94,
+              "nodeHeight": 0.94,
+              "nodeCornerRadius": 0.15,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "dataTable('tr_cells', idx, 'v') < dataTable('tr_cells', idx, 'h') ? '#8296ad' : '#2c3b4e'"
+            },
+            {
+              "id": "tr-height",
+              "type": "array",
+              "itemType": "text",
+              "label": "height",
+              "origin": [-1.2, 1.5, 0],
+              "cellSize": 1.0,
+              "fontSize": 16,
+              "axisLabels": "plane",
+              "labelSize": 0.42,
+              "lengthExpr": "7",
+              "valueExpr": "dataTable('tr_height', idx, 't')",
+              "showIndices": true,
+              "codeSymbol": "height",
+              "colorExpr": "'#8296ad'",
+              "labelSide": "left",
+              "focus": "always"
+            },
+            {
+              "id": "tr-q-0",
               "type": "text",
-              "text": "Step: The problem",
-              "position": [1.5, -2.6, 0],
+              "text": "Where does water stay after rain?",
+              "position": [1.8, -0.4, 0],
+              "color": "#c9d4e2",
+              "fontSize": 12
+            },
+            {
+              "id": "tr-q-1",
+              "type": "text",
+              "text": "At both ends it runs off.",
+              "position": [1.8, -1.3, 0],
+              "color": "#58c9a3",
+              "fontSize": 12
+            },
+            {
+              "id": "tr-q-2",
+              "type": "text",
+              "text": "How many units are left?",
+              "position": [1.8, -2.2, 0],
               "color": "#f1c65b",
-              "fontSize": 13
+              "fontSize": 12
             }
           ]
         },
         {
+          "camera": {
+            "position": [1.8, 0.4, 13.5],
+            "target": [1.8, 0.4, 0]
+          },
           "id": "brute-force",
           "title": "Brute force first",
-          "description": "For each bar, scan left and right for the tallest: O(n²). *(Visualization coming.)*",
-          "prompt": "Interview question: Trapping Rain Water (Two pointers (or prefix maxima)). Teach this step, \"Brute force first\": For each bar, scan left and right for the tallest: O(n²). Ask the learner to predict before you explain, and keep to this step.",
+          "description": "Take one bar at a time. The water over it stands as high as the lower of two walls: the tallest bar on its left and the tallest on its right. Two scans for each bar: O(n²).",
+          "descriptionExpr": "dataTable('tr_brute', frame, 'message')",
+          "prompt": "Step through. For each bar ask for the tallest on the left and on the right before showing them, then for the level, then for the water. At bar 4 ask why it holds nothing (it is the tallest itself). Ask why the lower of the two walls counts and not the higher. At the end ask which scans look at the same bars again and again.",
+          "sliders": [
+            {"id": "frame", "label": "Execution state", "min": 0, "max": 15, "step": 1, "default": 0, "reset": true}
+          ],
+          "codeRef": {
+            "file": "tr-brute",
+            "lineExpr": "dataTable('tr_brute', frame, 'line')",
+            "codeNames": {"height": "[3, 0, 2, 1, 4, 1, 2]"}
+          },
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
           "add": [
             {
-              "id": "step-brute-force",
-              "type": "text",
-              "text": "Step: Brute force first",
-              "position": [1.5, -2.6, 0],
-              "color": "#f1c65b",
-              "fontSize": 13
+              "id": "grid",
+              "type": "grid",
+              "plane": "xy",
+              "range": [
+                [-7, 10],
+                [-5, 5]
+              ],
+              "divisions": [17, 10],
+              "opacity": 0.09
+            },
+            {
+              "id": "tr-bars",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "28",
+              "valueExpr": "''",
+              "itemType": "string",
+              "positionExpr": ["dataTable('tr_cells', idx, 'x')", "dataTable('tr_cells', idx, 'y')", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 0.94,
+              "nodeHeight": 0.94,
+              "nodeCornerRadius": 0.15,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "dataTable('tr_tone', arrayAt(dataTable('tr_brute', frame, 'cell'), idx), 'c')"
+            },
+            {
+              "id": "tr-height",
+              "type": "array",
+              "itemType": "text",
+              "label": "height",
+              "origin": [-1.2, 1.5, 0],
+              "cellSize": 1.0,
+              "fontSize": 16,
+              "axisLabels": "plane",
+              "labelSize": 0.42,
+              "lengthExpr": "7",
+              "valueExpr": "dataTable('tr_height', idx, 't')",
+              "showIndices": true,
+              "codeSymbol": "height",
+              "colorExpr": "dataTable('tr_tone', arrayAt(dataTable('tr_brute', frame, 'bar'), idx), 'c')",
+              "labelSide": "left",
+              "focus": "always"
+            },
+            {
+              "id": "tr-marks",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "arrayCount(dataTable('tr_brute', frame, 'mT'))",
+              "valueExpr": "arrayAt(dataTable('tr_brute', frame, 'mT'), idx)",
+              "itemType": "string",
+              "positionExpr": ["arrayAt(dataTable('tr_brute', frame, 'mX'), idx)", "0.1", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 0.92,
+              "nodeHeight": 0.5,
+              "nodeCornerRadius": 0.15,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "'#8a6a12'"
+            },
+            {
+              "id": "tr-values",
+              "type": "expression_label",
+              "position": [1.8, -1.1, 0],
+              "textExpr": "dataTable('tr_brute', frame, 'show')"
+            },
+            {
+              "id": "tr-legend",
+              "type": "legend",
+              "items": [
+                {"label": "this bar", "color": "#f1c65b"},
+                {"label": "tallest on its left", "color": "#e67db0"},
+                {"label": "tallest on its right", "color": "#ba8bea"},
+                {"label": "water", "color": "#3f8fdc"}
+              ]
             }
           ],
-          "remove": [
-            {"id": "step-problem"}
+          "proof": [
+            {
+              "id": "tr-level",
+              "title": "How high water stands over a bar",
+              "technique": "direct",
+              "domain": "algorithms",
+              "techniqueHint": "Show that no more can stay, and then that this much does stay.",
+              "goal": "The water over bar $i$ stands at $\\min(L_i, R_i)$, so it holds $\\min(L_i, R_i) - h_i$ units",
+              "prompt": "Prove the formula in two halves. Ask where water above the lower wall would go, and then why water below it cannot move sideways.",
+              "steps": [
+                {"id": "tr-level-1", "type": "definition", "label": "The two walls", "math": "L_i = \\max(h_0, \\dots, h_i), \\quad R_i = \\max(h_i, \\dots, h_{n-1})", "justification": "The tallest bar on each side, bar $i$ itself included", "explanation": "So both are at least $h_i$, and the result is never negative."},
+                {"id": "tr-level-2", "type": "step", "label": "No higher", "math": "\\text{level} \\le \\min(L_i, R_i)", "justification": "Say the lower wall is on the left: no bar from $i$ to the left end rises above $L_i$", "explanation": "Water above $L_i$ meets nothing on its way out to the left, so it runs off."},
+                {"id": "tr-level-3", "type": "step", "label": "No lower", "math": "v < \\min(L_i, R_i) \\implies \\text{a bar above } v \\text{ on both sides}", "justification": "The tallest bar on the left and the one on the right both reach higher than $v$", "explanation": "So water at this height is shut in between them and stays."},
+                {"id": "tr-level-4", "type": "conclusion", "label": "Bar by bar", "math": "\\text{water} = \\sum_{i=0}^{n-1} \\left( \\min(L_i, R_i) - h_i \\right)", "justification": "Each bar is one unit wide, so its water is the height of its column", "explanation": "Here $0 + 3 + 1 + 2 + 0 + 1 + 0 = 7$."}
+              ],
+              "sceneStep": 1
+            }
           ]
         },
         {
+          "camera": {
+            "position": [1.8, 0.4, 13.5],
+            "target": [1.8, 0.4, 0]
+          },
+          "id": "maxima",
+          "title": "Write the tallest down",
+          "description": "The tallest bar up to i is the tallest up to i − 1, or bar i itself. So one pass from each side gives both walls of every bar, and a third adds up: O(n) time, but O(n) space for two lists.",
+          "descriptionExpr": "dataTable('tr_maxima', frame, 'message')",
+          "prompt": "Ask first what bar 3 has to look at that bar 2 has not seen already (only itself). Let the learner fill in the left list before each step, then the right one from the far end. Ask how the two lists run (left never falls, right never rises). Then the pass that adds up. At the end ask for time and space, and lead on: which entries of the lists are needed when one bar is added up?",
+          "sliders": [
+            {"id": "frame", "label": "Execution state", "min": 0, "max": 22, "step": 1, "default": 0, "reset": true}
+          ],
+          "codeRef": {
+            "file": "tr-maxima",
+            "lineExpr": "dataTable('tr_maxima', frame, 'line')",
+            "codeNames": {"height": "[3, 0, 2, 1, 4, 1, 2]"}
+          },
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
+          "add": [
+            {
+              "id": "grid",
+              "type": "grid",
+              "plane": "xy",
+              "range": [
+                [-7, 10],
+                [-5, 5]
+              ],
+              "divisions": [17, 10],
+              "opacity": 0.09
+            },
+            {
+              "id": "tr-bars",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "28",
+              "valueExpr": "''",
+              "itemType": "string",
+              "positionExpr": ["dataTable('tr_cells', idx, 'x')", "dataTable('tr_cells', idx, 'y')", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 0.94,
+              "nodeHeight": 0.94,
+              "nodeCornerRadius": 0.15,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "dataTable('tr_tone', arrayAt(dataTable('tr_maxima', frame, 'cell'), idx), 'c')"
+            },
+            {
+              "id": "tr-height",
+              "type": "array",
+              "itemType": "text",
+              "label": "height",
+              "origin": [-1.2, 1.5, 0],
+              "cellSize": 1.0,
+              "fontSize": 16,
+              "axisLabels": "plane",
+              "labelSize": 0.42,
+              "lengthExpr": "7",
+              "valueExpr": "dataTable('tr_height', idx, 't')",
+              "showIndices": true,
+              "codeSymbol": "height",
+              "colorExpr": "dataTable('tr_tone', arrayAt(dataTable('tr_maxima', frame, 'bar'), idx), 'c')",
+              "labelSide": "left",
+              "focus": "always"
+            },
+            {
+              "id": "tr-left",
+              "type": "array",
+              "itemType": "text",
+              "label": "left",
+              "origin": [-1.2, -0.1, 0],
+              "cellSize": 1.0,
+              "fontSize": 16,
+              "axisLabels": "plane",
+              "labelSize": 0.42,
+              "lengthExpr": "7",
+              "valueExpr": "arrayAt(dataTable('tr_maxima', frame, 'vL'), idx)",
+              "showIndices": false,
+              "codeSymbol": "left",
+              "colorExpr": "dataTable('tr_tone', arrayAt(dataTable('tr_maxima', frame, 'cL'), idx), 'c')",
+              "labelSide": "left"
+            },
+            {
+              "id": "tr-right",
+              "type": "array",
+              "itemType": "text",
+              "label": "right",
+              "origin": [-1.2, -1.3, 0],
+              "cellSize": 1.0,
+              "fontSize": 16,
+              "axisLabels": "plane",
+              "labelSize": 0.42,
+              "lengthExpr": "7",
+              "valueExpr": "arrayAt(dataTable('tr_maxima', frame, 'vR'), idx)",
+              "showIndices": false,
+              "codeSymbol": "right",
+              "colorExpr": "dataTable('tr_tone', arrayAt(dataTable('tr_maxima', frame, 'cR'), idx), 'c')",
+              "labelSide": "left"
+            },
+            {
+              "id": "tr-values",
+              "type": "expression_label",
+              "position": [1.8, -2.7, 0],
+              "textExpr": "dataTable('tr_maxima', frame, 'show')"
+            },
+            {
+              "id": "tr-legend",
+              "type": "legend",
+              "items": [
+                {"label": "this bar", "color": "#f1c65b"},
+                {"label": "left: tallest up to it", "color": "#e67db0"},
+                {"label": "right: tallest from it on", "color": "#ba8bea"},
+                {"label": "water", "color": "#3f8fdc"}
+              ]
+            }
+          ],
+          "proof": [
+            {
+              "id": "tr-maxima",
+              "title": "One comparison for each maximum",
+              "technique": "induction",
+              "domain": "algorithms",
+              "techniqueHint": "Split off the last bar.",
+              "goal": "The passes give $\\text{left}[i] = L_i$ and $\\text{right}[i] = R_i$ for every bar",
+              "prompt": "Prove it by induction along the row. Ask for the first entry, and then what one more bar can change about a maximum.",
+              "steps": [
+                {"id": "tr-maxima-1", "type": "base", "label": "The first bar", "math": "\\text{left}[0] = h_0 = L_0", "justification": "The list starts as a copy of the heights", "explanation": "Nothing stands before bar 0."},
+                {"id": "tr-maxima-2", "type": "inductive-step", "label": "One more bar", "math": "L_i = \\max(\\max(h_0, \\dots, h_{i-1}),\\, h_i) = \\max(L_{i-1}, h_i)", "justification": "The largest of several numbers is the largest of all but the last, or the last", "explanation": "So if `left[i - 1]` is right, `left[i]` is right."},
+                {"id": "tr-maxima-3", "type": "conclusion", "label": "The right side is its mirror image", "math": "R_i = \\max(R_{i+1}, h_i)", "justification": "The same argument, starting from the last bar", "explanation": "Two comparisons for each bar in place of two scans: $O(n)$."}
+              ],
+              "sceneStep": 2
+            }
+          ]
+        },
+        {
+          "camera": {
+            "position": [1.8, 0.4, 13.5],
+            "target": [1.8, 0.4, 0]
+          },
           "id": "insight",
           "title": "The insight",
-          "description": "Water over a bar is min(tallest left, tallest right) − its height; the lower side alone decides. *(Visualization coming.)*",
-          "prompt": "Interview question: Trapping Rain Water (Two pointers (or prefix maxima)). Teach this step, \"The insight\": Water over a bar is min(tallest left, tallest right) − its height; the lower side alone decides. Ask the learner to predict before you explain, and keep to this step.",
+          "description": "Come in from both ends and keep the tallest bar met on each side. The side with the lower one can settle its bar at once: the bars between do not matter. Move the two places and try.",
+          "prompt": "Put left at 1 and right at 4. Say that the dark bars between have not been looked at. Ask how high the water over bar 1 stands: 3 on the left, and on the right at least 4. Ask whether any bar in between could change that (a taller one only raises the right wall, which is not the lower one; a lower one changes nothing). Then put right at 5: now the right is the lower side, so which bar can be settled? Let the learner state the rule in one sentence before the code is shown.",
+          "sliders": [
+            {"id": "lo", "label": "left", "min": 0, "max": 6, "step": 1, "default": 1, "reset": true},
+            {"id": "hi", "label": "right", "min": 0, "max": 6, "step": 1, "default": 4, "reset": true}
+          ],
+          "structure": {
+            "id": "illustration-32a6ca1c329f8ed888b3ee76cd1f7aea",
+            "title": "The lower side decides",
+            "layout": "column",
+            "gap": "lg",
+            "align": "center",
+            "items": [
+              {
+                "kind": "array",
+                "id": "h",
+                "label": "height",
+                "indices": true,
+                "items": [
+                  {"id": "c0", "value": "3", "tone": "info"},
+                  {"id": "c1", "value": "0", "tone": "accent"},
+                  {"id": "c2", "value": "?", "tone": "muted"},
+                  {"id": "c3", "value": "?", "tone": "muted"},
+                  {"id": "c4", "value": "4", "tone": "good"},
+                  {"id": "c5", "value": "1"},
+                  {"id": "c6", "value": "2"}
+                ]
+              }
+            ],
+            "caption": "Tallest met: 3 on the left, 4 on the right. Whatever the two bars marked ? are, bar 1 has a 3 on its left and at least a 4 on its right: it holds 3 - 0 = 3.",
+            "pointers": [
+              {"to": "h.c1", "label": "left"},
+              {"to": "h.c4", "label": "right"}
+            ]
+          },
+          "codeRef": {"file": "tr", "line": 7},
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
           "add": [
             {
-              "id": "step-insight",
+              "id": "grid",
+              "type": "grid",
+              "plane": "xy",
+              "range": [
+                [-7, 10],
+                [-5, 5]
+              ],
+              "divisions": [17, 10],
+              "opacity": 0.09
+            },
+            {
+              "id": "tr-bars",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "28",
+              "valueExpr": "''",
+              "itemType": "string",
+              "positionExpr": ["dataTable('tr_cells', idx, 'x')", "dataTable('tr_cells', idx, 'y')", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 0.94,
+              "nodeHeight": 0.94,
+              "nodeCornerRadius": 0.15,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "dataTable('tr_cells', idx, 'v') < dataTable('tr_cells', idx, 'h') ? (lo > hi ? '#8296ad' : (dataTable('tr_cells', idx, 'i') == (dataTable('tr_height', lo, 'l') <= dataTable('tr_height', hi, 'r') ? lo : hi) ? '#f1c65b' : (dataTable('tr_cells', idx, 'i') == dataTable('tr_height', lo, 'li') ? '#e67db0' : (dataTable('tr_cells', idx, 'i') == dataTable('tr_height', hi, 'ri') ? '#ba8bea' : (dataTable('tr_cells', idx, 'i') > lo and dataTable('tr_cells', idx, 'i') < hi ? '#46566a' : '#8296ad'))))) : (lo <= hi and dataTable('tr_cells', idx, 'i') == (dataTable('tr_height', lo, 'l') <= dataTable('tr_height', hi, 'r') ? lo : hi) and dataTable('tr_cells', idx, 'v') < (dataTable('tr_height', lo, 'l') <= dataTable('tr_height', hi, 'r') ? dataTable('tr_height', lo, 'l') : dataTable('tr_height', hi, 'r')) ? '#8fd3ff' : '#2c3b4e')"
+            },
+            {
+              "id": "tr-height",
+              "type": "array",
+              "itemType": "text",
+              "label": "height",
+              "origin": [-1.2, 1.5, 0],
+              "cellSize": 1.0,
+              "fontSize": 16,
+              "axisLabels": "plane",
+              "labelSize": 0.42,
+              "lengthExpr": "7",
+              "valueExpr": "dataTable('tr_height', idx, 't')",
+              "showIndices": true,
+              "codeSymbol": "height",
+              "colorExpr": "lo > hi ? '#8296ad' : (idx == (dataTable('tr_height', lo, 'l') <= dataTable('tr_height', hi, 'r') ? lo : hi) ? '#f1c65b' : (idx == dataTable('tr_height', lo, 'li') ? '#e67db0' : (idx == dataTable('tr_height', hi, 'ri') ? '#ba8bea' : (idx > lo and idx < hi ? '#46566a' : '#8296ad'))))",
+              "labelSide": "left",
+              "focus": "always"
+            },
+            {
+              "id": "tr-marks",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "lo == hi ? 1 : 2",
+              "valueExpr": "lo == hi ? 'both' : (idx == 0 ? 'left' : 'right')",
+              "itemType": "string",
+              "positionExpr": ["-1.2 + (idx == 0 ? lo : hi)", "0.1", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 0.92,
+              "nodeHeight": 0.5,
+              "nodeCornerRadius": 0.15,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "'#8a6a12'"
+            },
+            {
+              "id": "tr-known",
+              "type": "expression_label",
+              "position": [1.8, -1.0, 0],
+              "textExpr": "lo > hi ? 'left must not pass right' : concat('high_left = ', string(dataTable('tr_height', lo, 'l')), '     high_right = ', string(dataTable('tr_height', hi, 'r')), '     bar ', string((dataTable('tr_height', lo, 'l') <= dataTable('tr_height', hi, 'r') ? lo : hi)), ' holds ', string((dataTable('tr_height', lo, 'l') <= dataTable('tr_height', hi, 'r') ? dataTable('tr_height', lo, 'l') : dataTable('tr_height', hi, 'r')) - dataTable('tr_height', (dataTable('tr_height', lo, 'l') <= dataTable('tr_height', hi, 'r') ? lo : hi), 'h')))"
+            },
+            {
+              "id": "tr-i-0",
               "type": "text",
-              "text": "Step: The insight",
-              "position": [1.5, -2.6, 0],
+              "text": "The lower wall sets the level",
+              "position": [1.8, -2.0, 0],
               "color": "#f1c65b",
-              "fontSize": 13
+              "fontSize": 12
+            },
+            {
+              "id": "tr-i-1",
+              "type": "text",
+              "text": "The higher side can only get higher",
+              "position": [1.8, -2.8, 0],
+              "color": "#c9d4e2",
+              "fontSize": 12
+            },
+            {
+              "id": "tr-i-2",
+              "type": "text",
+              "text": "So the lower side settles its bar now",
+              "position": [1.8, -3.6, 0],
+              "color": "#58c9a3",
+              "fontSize": 12
+            },
+            {
+              "id": "tr-legend",
+              "type": "legend",
+              "items": [
+                {"label": "can be settled", "color": "#f1c65b"},
+                {"label": "tallest met from the left", "color": "#e67db0"},
+                {"label": "tallest met from the right", "color": "#ba8bea"},
+                {"label": "not looked at yet", "color": "#46566a"}
+              ]
             }
           ],
-          "remove": [
-            {"id": "step-brute-force"}
+          "proof": [
+            {
+              "id": "tr-lower-side",
+              "title": "The lower side can settle its bar",
+              "technique": "direct",
+              "domain": "algorithms",
+              "techniqueHint": "Bound the wall that is not known yet from below.",
+              "goal": "If $l \\le r$ and $L_l \\le R_r$, the water over bar $l$ stands at $L_l$",
+              "prompt": "Prove that the bars between the two places do not matter. Ask what is known about the true right wall of bar l, and why more is not needed.",
+              "steps": [
+                {"id": "tr-lower-side-1", "type": "given", "label": "What has been met", "math": "L_l = \\max(h_0, \\dots, h_l), \\quad R_r = \\max(h_r, \\dots, h_{n-1})", "justification": "The tallest bars met from either end", "explanation": "The bars strictly between $l$ and $r$ have not been looked at."},
+                {"id": "tr-lower-side-2", "type": "step", "label": "The true wall on the right", "math": "R_l = \\max(h_l, \\dots, h_{n-1}) \\ge R_r", "justification": "It is a maximum over more bars, those from $r$ on included", "explanation": "A tall bar between can only raise it. A low one changes nothing."},
+                {"id": "tr-lower-side-3", "type": "conclusion", "label": "The minimum is known", "math": "\\min(L_l, R_l) = L_l \\quad \\text{since } L_l \\le R_r \\le R_l", "justification": "The formula needs only the lower wall, and that is the one on the left", "explanation": "With $R_r \\le L_l$ the same holds, mirrored, for bar $r$."}
+              ],
+              "sceneStep": 3
+            }
           ]
         },
         {
+          "camera": {
+            "position": [1.8, 0.4, 13.5],
+            "target": [1.8, 0.4, 0]
+          },
           "id": "optimal",
           "title": "The optimal solution",
-          "description": "Two pointers move in from the lower side, each keeping its running maximum: O(n) time, O(1) space. *(Visualization coming.)*",
-          "prompt": "Interview question: Trapping Rain Water (Two pointers (or prefix maxima)). Teach this step, \"The optimal solution\": Two pointers move in from the lower side, each keeping its running maximum: O(n) time, O(1) space. Ask the learner to predict before you explain, and keep to this step.",
+          "description": "Two pointers close in from the ends, each side with the tallest bar it has met. The lower side settles its bar and moves in. One pass, no lists: O(n) time, O(1) space.",
+          "descriptionExpr": "dataTable('tr_two', frame, 'message')",
+          "prompt": "Step through. In each round ask for the two maxima, then which side is lower, then which bar is settled and how much it holds. At bar 1 ask how we can be sure although bars 2 and 3 have not been looked at. At bar 4 ask what equal maxima mean (either side will do). At the end ask for time and space, and compare with the two lists: what did each pointer replace? Common slip: comparing the bars at the pointers in one version and the maxima in another and mixing the two.",
+          "sliders": [
+            {"id": "frame", "label": "Execution state", "min": 0, "max": 15, "step": 1, "default": 0, "reset": true}
+          ],
+          "codeRef": {
+            "file": "tr",
+            "lineExpr": "dataTable('tr_two', frame, 'line')",
+            "codeNames": {"height": "[3, 0, 2, 1, 4, 1, 2]"}
+          },
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
           "add": [
             {
-              "id": "step-optimal",
-              "type": "text",
-              "text": "Step: The optimal solution",
-              "position": [1.5, -2.6, 0],
-              "color": "#f1c65b",
-              "fontSize": 13
+              "id": "grid",
+              "type": "grid",
+              "plane": "xy",
+              "range": [
+                [-7, 10],
+                [-5, 5]
+              ],
+              "divisions": [17, 10],
+              "opacity": 0.09
+            },
+            {
+              "id": "tr-bars",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "28",
+              "valueExpr": "''",
+              "itemType": "string",
+              "positionExpr": ["dataTable('tr_cells', idx, 'x')", "dataTable('tr_cells', idx, 'y')", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 0.94,
+              "nodeHeight": 0.94,
+              "nodeCornerRadius": 0.15,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "dataTable('tr_tone', arrayAt(dataTable('tr_two', frame, 'cell'), idx), 'c')"
+            },
+            {
+              "id": "tr-height",
+              "type": "array",
+              "itemType": "text",
+              "label": "height",
+              "origin": [-1.2, 1.5, 0],
+              "cellSize": 1.0,
+              "fontSize": 16,
+              "axisLabels": "plane",
+              "labelSize": 0.42,
+              "lengthExpr": "7",
+              "valueExpr": "dataTable('tr_height', idx, 't')",
+              "showIndices": true,
+              "codeSymbol": "height",
+              "colorExpr": "dataTable('tr_tone', arrayAt(dataTable('tr_two', frame, 'bar'), idx), 'c')",
+              "labelSide": "left",
+              "focus": "always"
+            },
+            {
+              "id": "tr-marks",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "arrayCount(dataTable('tr_two', frame, 'mT'))",
+              "valueExpr": "arrayAt(dataTable('tr_two', frame, 'mT'), idx)",
+              "itemType": "string",
+              "positionExpr": ["arrayAt(dataTable('tr_two', frame, 'mX'), idx)", "0.1", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 0.92,
+              "nodeHeight": 0.5,
+              "nodeCornerRadius": 0.15,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "'#8a6a12'"
+            },
+            {
+              "id": "tr-values",
+              "type": "expression_label",
+              "position": [1.8, -1.1, 0],
+              "textExpr": "dataTable('tr_two', frame, 'show')"
+            },
+            {
+              "id": "tr-legend",
+              "type": "legend",
+              "items": [
+                {"label": "settled now", "color": "#f1c65b"},
+                {"label": "tallest met from the left", "color": "#e67db0"},
+                {"label": "tallest met from the right", "color": "#ba8bea"},
+                {"label": "water", "color": "#3f8fdc"}
+              ]
             }
           ],
-          "remove": [
-            {"id": "step-insight"}
+          "proof": [
+            {
+              "id": "tr-pointers-correct",
+              "title": "Every bar is settled once, and right",
+              "technique": "invariant",
+              "domain": "algorithms",
+              "techniqueHint": "Say what is true at the top of each round.",
+              "goal": "When the pointers have passed each other, `water` is the sum over all bars",
+              "prompt": "Prove the loop invariant. Have the learner say which bars are settled at the start of a round, then why a round keeps that true, then why the loop ends.",
+              "steps": [
+                {"id": "tr-pointers-correct-1", "type": "definition", "label": "At the top of a round", "math": "\\text{water} = \\sum_{i < l} w_i + \\sum_{i > r} w_i", "justification": "All bars outside the two pointers are settled; $w_i$ is the water over bar $i$", "explanation": "At the start there are none, and `water` is 0."},
+                {"id": "tr-pointers-correct-2", "type": "step", "label": "One round", "math": "H_l = L_l,\\; H_r = R_r \\implies \\text{the lower side adds } w_l \\text{ or } w_r", "justification": "Both maxima have just been updated with the bars at the pointers, so the insight applies", "explanation": "The settled bar leaves the range between the pointers, so the statement holds again."},
+                {"id": "tr-pointers-correct-3", "type": "step", "label": "It ends", "math": "r - l + 1 \\;\\to\\; r - l", "justification": "Each round moves one pointer by one", "explanation": "After $n$ rounds no bar is left between them."},
+                {"id": "tr-pointers-correct-4", "type": "conclusion", "label": "The total", "math": "\\text{water} = \\sum_{i=0}^{n-1} w_i", "justification": "Every bar has been settled exactly once", "explanation": "$O(n)$ time. Two places, two maxima and a sum: $O(1)$ space."}
+              ],
+              "sceneStep": 4
+            }
           ]
         },
         {
-          "id": "practice",
-          "title": "Practice next",
-          "description": "Related problems that use the same pattern, easiest first. *(Visualization coming.)*",
-          "prompt": "Interview question: Trapping Rain Water (Two pointers (or prefix maxima)). Teach this step, \"Practice next\": Related problems that use the same pattern, easiest first. Ask the learner to predict before you explain, and keep to this step.",
+          "camera": {
+            "position": [1.8, 0.4, 13.5],
+            "target": [1.8, 0.4, 0]
+          },
+          "id": "stack",
+          "title": "Follow-up: with a stack",
+          "description": "The same water, cut the other way: in flat layers. Bars wait on a stack, lower and lower. A bar at least as high as the top closes a dip, and fills one layer between it and the next waiting bar. O(n) time, O(n) space.",
+          "descriptionExpr": "dataTable('tr_stack', frame, 'message')",
+          "prompt": "Say first what changes: until now one column at a time, now one layer at a time. Step through. Before each pop ask for the floor, the two walls, the height of the layer and its width. At bar 4 ask why three layers are tried in a row, and why the last pop gives nothing (no wall on the left). Ask why the whole run is O(n) although there is a loop in the loop. Ask where this pattern comes back: next greater element, daily temperatures, largest rectangle (LC 739, 84).",
+          "sliders": [
+            {"id": "frame", "label": "Execution state", "min": 0, "max": 13, "step": 1, "default": 0, "reset": true}
+          ],
+          "codeRef": {
+            "file": "tr-stack",
+            "lineExpr": "dataTable('tr_stack', frame, 'line')",
+            "codeNames": {"height": "[3, 0, 2, 1, 4, 1, 2]"}
+          },
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
           "add": [
             {
-              "id": "step-practice",
-              "type": "text",
-              "text": "Step: Practice next",
-              "position": [1.5, -2.6, 0],
-              "color": "#f1c65b",
-              "fontSize": 13
+              "id": "grid",
+              "type": "grid",
+              "plane": "xy",
+              "range": [
+                [-7, 10],
+                [-5, 5]
+              ],
+              "divisions": [17, 10],
+              "opacity": 0.09
+            },
+            {
+              "id": "tr-bars",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "28",
+              "valueExpr": "''",
+              "itemType": "string",
+              "positionExpr": ["dataTable('tr_cells', idx, 'x')", "dataTable('tr_cells', idx, 'y')", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 0.94,
+              "nodeHeight": 0.94,
+              "nodeCornerRadius": 0.15,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "dataTable('tr_tone', arrayAt(dataTable('tr_stack', frame, 'cell'), idx), 'c')"
+            },
+            {
+              "id": "tr-height",
+              "type": "array",
+              "itemType": "text",
+              "label": "height",
+              "origin": [-1.2, 1.5, 0],
+              "cellSize": 1.0,
+              "fontSize": 16,
+              "axisLabels": "plane",
+              "labelSize": 0.42,
+              "lengthExpr": "7",
+              "valueExpr": "dataTable('tr_height', idx, 't')",
+              "showIndices": true,
+              "codeSymbol": "height",
+              "colorExpr": "dataTable('tr_tone', arrayAt(dataTable('tr_stack', frame, 'bar'), idx), 'c')",
+              "labelSide": "left",
+              "focus": "always"
+            },
+            {
+              "id": "tr-marks",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "arrayCount(dataTable('tr_stack', frame, 'mT'))",
+              "valueExpr": "arrayAt(dataTable('tr_stack', frame, 'mT'), idx)",
+              "itemType": "string",
+              "positionExpr": ["arrayAt(dataTable('tr_stack', frame, 'mX'), idx)", "0.1", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 0.92,
+              "nodeHeight": 0.5,
+              "nodeCornerRadius": 0.15,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "'#8a6a12'"
+            },
+            {
+              "id": "tr-stack",
+              "type": "array",
+              "itemType": "text",
+              "label": "stack",
+              "origin": [-1.2, -1.2, 0],
+              "cellSize": 1.0,
+              "fontSize": 16,
+              "axisLabels": "plane",
+              "labelSize": 0.42,
+              "lengthExpr": "arrayCount(dataTable('tr_stack', frame, 'vS'))",
+              "valueExpr": "arrayAt(dataTable('tr_stack', frame, 'vS'), idx)",
+              "showIndices": false,
+              "codeSymbol": "stack",
+              "color": "#e67db0",
+              "labelSide": "left"
+            },
+            {
+              "id": "tr-values",
+              "type": "expression_label",
+              "position": [1.8, -2.5, 0],
+              "textExpr": "dataTable('tr_stack', frame, 'show')"
+            },
+            {
+              "id": "tr-legend",
+              "type": "legend",
+              "items": [
+                {"label": "this bar", "color": "#f1c65b"},
+                {"label": "waiting on the stack", "color": "#e67db0"},
+                {"label": "just taken off: the floor", "color": "#ba8bea"},
+                {"label": "water", "color": "#3f8fdc"}
+              ]
             }
           ],
+          "proof": [
+            {
+              "id": "tr-layers",
+              "title": "The layers fill every dip once",
+              "technique": "invariant",
+              "domain": "algorithms",
+              "techniqueHint": "Look at the three bars that bound a layer, and at what lies between them.",
+              "goal": "Each unit of water is added by exactly one pop",
+              "prompt": "Prove that layers neither overlap nor leave gaps. Ask how the heights on the stack run, and how high the bars between the wall and the new bar can be.",
+              "steps": [
+                {"id": "tr-layers-1", "type": "definition", "label": "The waiting bars", "math": "h_{s_1} > h_{s_2} > \\cdots > h_{s_k}", "justification": "A bar is pushed only after all that are lower or equal have been popped", "explanation": "And every bar between two neighbours on the stack is no higher than the right one of the two."},
+                {"id": "tr-layers-2", "type": "step", "label": "A pop", "math": "\\text{floor} = h_{s_k}, \\quad \\text{wall} = s_{k-1}, \\quad h_{\\text{wall}} > \\text{floor}", "justification": "All bars between `wall` and $i$ are at most `floor` high, and what lies below `floor` there is filled", "explanation": "So the units from `floor` to $\\min(h_{\\text{wall}}, h_i)$ over those $i - \\text{wall} - 1$ bars are empty until now, and shut in on both sides."},
+                {"id": "tr-layers-3", "type": "step", "label": "No unit is missed", "math": "v < \\min(L_j, R_j), \\quad v \\ge h_j", "justification": "Take the first bar to the right of $j$ that is higher than $v$: when it comes, the nearest bar to the left that is higher than $v$ is still waiting", "explanation": "The pops down to that bar fill the dip between the two up to the lower of them, and this unit with it."},
+                {"id": "tr-layers-4", "type": "conclusion", "label": "Linear time", "math": "\\text{pops} \\le \\text{pushes} = n", "justification": "Each bar is pushed once and can be popped only once", "explanation": "The inner loop is long for some bars, but all its rounds together are at most $n$."}
+              ],
+              "sceneStep": 5
+            }
+          ]
+        },
+        {
+          "camera": {
+            "position": [1.8, 0.4, 13.5],
+            "target": [1.8, 0.4, 0]
+          },
+          "id": "grid",
+          "title": "Follow-up: on a grid",
+          "description": "Now every cell of a grid has a height (LC 407), and water can run off in four directions. Start with the border as the wall, and always go in over its lowest place: a min-heap. A lower neighbour fills up to that level. O(mn log mn).",
+          "descriptionExpr": "dataTable('tr_grid', frame, 'message')",
+          "prompt": "Ask first why the formula for one row fails here: the highest cell in each of the four directions is not enough, water can go round a corner. Then ask over which part of the border water would leave first. Step through; at each new neighbour ask for the level, the water and the height it has as a part of the wall (the larger of the two). Ask what goes wrong when the lowest wall is not taken first. Close with the link: two pointers took the lower of two ends, the heap finds the lowest of many.",
+          "sliders": [
+            {"id": "frame", "label": "Execution state", "min": 0, "max": 11, "step": 1, "default": 0, "reset": true}
+          ],
+          "codeRef": {
+            "file": "tr-grid",
+            "lineExpr": "dataTable('tr_grid', frame, 'line')",
+            "codeNames": {"heights": "[[1, 4, 3, 1, 3, 2], [3, 2, 1, 3, 2, 4], [2, 3, 3, 2, 3, 1]]"}
+          },
           "remove": [
-            {"id": "step-optimal"}
+            {"id": "*"},
+            {"type": "slider"}
+          ],
+          "add": [
+            {
+              "id": "grid",
+              "type": "grid",
+              "plane": "xy",
+              "range": [
+                [-7, 10],
+                [-5, 5]
+              ],
+              "divisions": [17, 10],
+              "opacity": 0.09
+            },
+            {
+              "id": "tr-grid",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "18",
+              "valueExpr": "arrayAt(dataTable('tr_grid', frame, 'text'), idx)",
+              "itemType": "string",
+              "positionExpr": ["dataTable('tr_grid_cells', idx, 'x')", "dataTable('tr_grid_cells', idx, 'y')", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 1.12,
+              "nodeHeight": 1.12,
+              "nodeCornerRadius": 0.15,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "dataTable('tr_tone', arrayAt(dataTable('tr_grid', frame, 'cell'), idx), 'c')",
+              "codeSymbol": "heights",
+              "focus": "always"
+            },
+            {
+              "id": "tr-heap",
+              "type": "array",
+              "itemType": "text",
+              "label": "border",
+              "origin": [-2.23, 1.0, 0],
+              "cellSize": 0.62,
+              "fontSize": 14,
+              "axisLabels": "plane",
+              "labelSize": 0.42,
+              "lengthExpr": "arrayCount(dataTable('tr_grid', frame, 'heap'))",
+              "valueExpr": "arrayAt(dataTable('tr_grid', frame, 'heap'), idx)",
+              "showIndices": false,
+              "codeSymbol": "border",
+              "color": "#e67db0",
+              "labelSide": "left"
+            },
+            {
+              "id": "tr-heap-note",
+              "type": "text",
+              "text": "border: the heights in the heap, lowest first",
+              "position": [1.8, 0.0, 0],
+              "color": "#8296ad",
+              "fontSize": 12
+            },
+            {
+              "id": "tr-values",
+              "type": "expression_label",
+              "position": [1.8, -1.2, 0],
+              "textExpr": "dataTable('tr_grid', frame, 'show')"
+            },
+            {
+              "id": "tr-legend",
+              "type": "legend",
+              "items": [
+                {"label": "lowest wall, taken off", "color": "#f1c65b"},
+                {"label": "the wall, in the heap", "color": "#e67db0"},
+                {"label": "just filled", "color": "#3f8fdc"},
+                {"label": "water, behind the wall", "color": "#2b5f96"},
+                {"label": "dry, behind the wall", "color": "#2c3b4e"},
+                {"label": "not reached yet", "color": "#8296ad"}
+              ]
+            }
+          ],
+          "proof": [
+            {
+              "id": "tr-lowest-first",
+              "title": "Why the lowest wall comes first",
+              "technique": "direct",
+              "domain": "algorithms",
+              "techniqueHint": "Follow the water on its way out.",
+              "goal": "When a new cell is reached from the lowest wall, of height $b$, its water stands at $\\max(b, h)$",
+              "prompt": "Prove both directions: water above that level gets out, and water below it does not. Ask what every way out has to cross.",
+              "steps": [
+                {"id": "tr-lowest-first-1", "type": "definition", "label": "The wall", "math": "W = \\text{the cells in the heap}", "justification": "Each way from a cell not reached yet to the edge of the grid crosses a cell of $W$", "explanation": "At the start $W$ is the whole border. A popped cell is replaced by all its new neighbours, so the ring stays closed."},
+                {"id": "tr-lowest-first-2", "type": "step", "label": "No lower", "math": "\\text{every way out rises to at least } \\min_{w \\in W} \\text{level}(w) = b", "justification": "It crosses $W$, and the heap gives the lowest of $W$", "explanation": "So water up to $b$ cannot leave."},
+                {"id": "tr-lowest-first-3", "type": "step", "label": "No higher", "math": "\\text{there is a way out that never rises above } \\max(b, h)", "justification": "From the cell to the popped wall, and from there the way by which that wall was reached", "explanation": "The levels popped never fall, so nothing on that way is higher than $b$."},
+                {"id": "tr-lowest-first-4", "type": "conclusion", "label": "What to add, and what to push", "math": "\\text{water} \\mathrel{+}= \\max(0, b - h), \\quad \\text{push } \\max(b, h)", "justification": "The cell now stands in the wall with its water", "explanation": "Taken in another order the first step fails: a lower wall elsewhere could let the water out."}
+              ],
+              "sceneStep": 6
+            }
+          ]
+        },
+        {
+          "camera": {
+            "position": [1.8, 0.4, 13.5],
+            "target": [1.8, 0.4, 0]
+          },
+          "id": "practice",
+          "title": "Practice next",
+          "description": "LeetCode 42 from memory, with two pointers and then with a stack. Then 11 (two pointers, another reason), 238 (a pass from each side), 739 and 84 (the stack), and 407 (the grid).",
+          "prompt": "Suggest 42 from memory in both forms, then 11, 238, 739, 84 and 407. For 11 ask how it differs: there the bars between hold no water back and only the two ends count, yet the lower end moves there too; why? For 238 ask which two lists play the part of left and right, and how one of them can be dropped. For 84 ask what a pop means there.",
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
+          "add": [
+            {
+              "id": "grid",
+              "type": "grid",
+              "plane": "xy",
+              "range": [
+                [-7, 10],
+                [-5, 5]
+              ],
+              "divisions": [17, 10],
+              "opacity": 0.09
+            },
+            {
+              "id": "tr-pr-0",
+              "type": "text",
+              "text": "42 Trapping Rain Water: from memory",
+              "position": [1.8, 4.2, 0],
+              "color": "#f1c65b",
+              "fontSize": 12
+            },
+            {
+              "id": "tr-pr-1",
+              "type": "text",
+              "text": "11 Container With Most Water: two ends",
+              "position": [1.8, 3.3, 0],
+              "color": "#c9d4e2",
+              "fontSize": 12
+            },
+            {
+              "id": "tr-pr-2",
+              "type": "text",
+              "text": "238 Product of Array Except Self",
+              "position": [1.8, 2.4, 0],
+              "color": "#c9d4e2",
+              "fontSize": 12
+            },
+            {
+              "id": "tr-pr-3",
+              "type": "text",
+              "text": "739 Daily Temperatures: a stack",
+              "position": [1.8, 1.5, 0],
+              "color": "#c9d4e2",
+              "fontSize": 12
+            },
+            {
+              "id": "tr-pr-4",
+              "type": "text",
+              "text": "84 Largest Rectangle: a stack",
+              "position": [1.8, 0.6, 0],
+              "color": "#58c9a3",
+              "fontSize": 12
+            },
+            {
+              "id": "tr-pr-5",
+              "type": "text",
+              "text": "407 Trapping Rain Water II: a heap",
+              "position": [1.8, -0.3, 0],
+              "color": "#58c9a3",
+              "fontSize": 12
+            }
           ]
         }
-      ]
+      ],
+      "stepPlayback": {"slider": "frame", "intervalMs": 1200}
     },
     {
       "id": "number-of-islands",

@@ -191,6 +191,10 @@ roles) that are worth learning, picked from a 164-question research report and p
   answers when a number is negative (and again on positive numbers, where it is right), the insight with two places to
   move, every pair of prefix sums, one pass with a map, and the follow-ups: the longest one and sums divisible by k.
   Six Python versions; the tests compare them on every short list.
+- `trapping_water.py`: the Trapping Rain Water question built out, bars and water drawn as unit cells: a scan to both
+  sides, the tallest bars in two lists, the insight with two places to move, two pointers, and the follow-ups: layers
+  with a stack, and a grid filled from its border with a heap. Five Python versions; the tests compare them on every
+  short row, and the grid one with a slow fill.
 - `knowledge.py`: the lesson's glossary and Knowledge Graph. Each question names its main concept and what it uses;
   concepts other lessons already define (`dsa.*`, `sysd.*`, `cs.*`) keep their id and label, so the graph joins
   this lesson to the ones that teach them.

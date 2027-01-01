@@ -198,7 +198,8 @@ def test_code_derivations_end_on_their_target():
                                              'mw-starts-to-window', 'mw-one-loop-to-two', 'mw-shortest-to-longest', 'mw-any-to-fixed', 'mw-unique-to-k',
                                              'iv-pairs-to-sorted', 'iv-covered-to-free', 'iv-merge-to-insert', 'iv-start-to-end', 'iv-one-end-to-many', 'iv-heap-to-sweep', 'iv-day-to-daily',
                                              'mk-sort-to-merge', 'mk-two-heads-to-k', 'mk-chain-to-pairs', 'mk-lists-to-runs',
-                                             'ss-sums-to-pairs', 'ss-pairs-to-map', 'ss-count-to-longest', 'ss-sum-to-remainder'}
+                                             'ss-sums-to-pairs', 'ss-pairs-to-map', 'ss-count-to-longest', 'ss-sum-to-remainder',
+                                             'tr-scan-to-maxima', 'tr-maxima-to-pointers', 'tr-columns-to-layers', 'tr-row-to-grid'}
     for d in derivations:
         _function_code(files[d['from']['file']], d['from']['function'])
         target = _function_code(files[d['to']['file']], d['to']['function'])
@@ -212,7 +213,7 @@ def test_alternatives_groups_name_real_functions():
     files = {f['id']: f['source'] for f in lesson['codeFiles']}
     groups = [(f['id'], g) for f in lesson['codeFiles'] for g in f.get('alternatives') or []]
     assert {g['id'] for _, g in groups} == {'lru', 'course-order', 'rate-limit', 'word-ladder', 'islands', 'tree-codec', 'word-break', 'min-window', 'longest-window', 'k-distinct', 'anagrams',
-                                         'merge-intervals', 'meeting-rooms', 'merge-k', 'subarray-sum'}
+                                         'merge-intervals', 'meeting-rooms', 'merge-k', 'subarray-sum', 'trap-water'}
     for owner, g in groups:
         assert len(g['members']) >= 2, g['id']
         for m in g['members']:
@@ -444,6 +445,43 @@ def test_every_subarray_sum_run_shows_the_numbers_and_k():
     scene = next(s for s in build.build()['scenes'] if s['id'] == 'subarray-sum-k')
     for step in scene['steps'][:-1]:
         assert {'ss-nums', 'ss-k'} <= {e['id'] for e in step['add']}, step['id']
+
+
+def test_trapping_water_versions_agree_on_every_short_row():
+    from itertools import product
+    tr = load('trapping_water')
+    brute, maxima, two, stack = (tr.function(source, name) for source, name in (
+        (tr.BRUTE_SOURCE, 'trap_brute'), (tr.MAXIMA_SOURCE, 'trap_maxima'), (tr.SOURCE, 'trap'), (tr.STACK_SOURCE, 'trap_stack')))
+    for n in range(7):
+        for height in map(list, product(range(4), repeat=n)):
+            want = sum(any(x > v for x in height[:i]) and any(x > v for x in height[i + 1:]) for i, h in enumerate(height) for v in range(h, 4))
+            assert brute(height) == maxima(height) == two(height) == stack(height) == want, height
+
+
+def test_trapping_water_on_a_grid_matches_a_slow_fill():
+    import random
+    trap_grid = load('trapping_water')
+    trap_grid = trap_grid.function(trap_grid.GRID_SOURCE, 'trap_grid')
+    rng = random.Random(7)
+    for _ in range(400):
+        rows, cols = rng.randint(1, 5), rng.randint(1, 5)
+        ground = [[rng.randint(0, 5) for _ in range(cols)] for _ in range(rows)]
+        level = [[ground[r][c] if r in (0, rows - 1) or c in (0, cols - 1) else 9 for c in range(cols)] for r in range(rows)]
+        changed = True
+        while changed:          # let water run off to the lowest neighbour until nothing moves
+            changed = False
+            for r in range(1, rows - 1):
+                for c in range(1, cols - 1):
+                    low = max(ground[r][c], min(level[r + 1][c], level[r - 1][c], level[r][c + 1], level[r][c - 1]))
+                    if low < level[r][c]:
+                        level[r][c], changed = low, True
+        assert trap_grid(ground) == sum(map(sum, level)) - sum(map(sum, ground)), ground
+
+
+def test_every_trapping_water_run_shows_its_input():
+    scene = next(s for s in build.build()['scenes'] if s['id'] == 'trapping-rain-water')
+    for step in scene['steps'][:-1]:
+        assert {e['id'] for e in step['add']} & {'tr-height', 'tr-grid'}, step['id']
 
 
 def test_every_algorithm_step_has_its_proof():

@@ -29,6 +29,7 @@ TEXT, TREE = 'The tree as one string, its tokens joined by commas.', 'The root o
 INTERVALS, MEETINGS = 'Intervals `[start, end]`, in any order.', 'Pairs `(start, end)`, in any order. One may start the moment another ends.'
 ROOMS = 'The number of rooms: the most meetings running at the same moment, `0` when there are none.'
 NUMBERS, TARGET, COUNTED = 'Whole numbers. They may be negative or zero.', 'The sum to look for.', 'How many subarrays sum to `k`, `0` when there are none.'
+HEIGHTS, TRAPPED = 'The heights of the bars, each one unit wide, `0` or more.', 'How many units of water stay between the bars.'
 HEADS, MERGED_HEAD = 'The heads of the lists. A list may be empty (`None`).', 'The head of the one sorted list, made of the same nodes, or `None` when there are none.'
 LIST_NODE = 'A node of a singly linked list: a value and the node after it.'
 LIST_NODE_INIT = ('Makes a node, the last of its list unless a next one is given.', {'val': 'The value it holds.', 'next': 'The node after it, or `None`.'}, None)
@@ -298,6 +299,12 @@ NOTES = {
     'ss-longest': {'longest_sum_k': ('The longest subarray that sums to exactly `k`: one pass, with a map of where each prefix sum first came up. $O(n)$.', {'nums': NUMBERS, 'k': TARGET}, 'Its length, `0` when there is none.')},
     'ss-divisible': {'subarrays_div_by_k': ('How many subarrays have a sum that `k` divides: one pass, with a count of each remainder of the prefix sums. $O(n)$.',
                                             {'nums': NUMBERS, 'k': 'What the sum has to divide by, at least 1.'}, 'How many such subarrays there are.')},
+    'tr': {'trap': ('The water that stays between bars after rain: two pointers that close in from the lower side. $O(n)$ time, $O(1)$ space.', {'height': HEIGHTS}, TRAPPED)},
+    'tr-brute': {'trap_brute': ('The water that stays between bars after rain, scanning to both sides from every bar. $O(n^2)$.', {'height': HEIGHTS}, TRAPPED)},
+    'tr-maxima': {'trap_maxima': ('The water that stays between bars after rain, with the tallest bar on each side written down first. $O(n)$ time and space.', {'height': HEIGHTS}, TRAPPED)},
+    'tr-stack': {'trap_stack': ('The water that stays between bars after rain, filled layer by layer with a stack. $O(n)$ time and space.', {'height': HEIGHTS}, TRAPPED)},
+    'tr-grid': {'trap_grid': ('The water that stays on a grid of heights after rain, filled from the border inwards over the lowest wall. $O(mn \\log(mn))$.',
+                              {'heights': 'A grid (list of rows) of heights, `0` or more, with at least one cell.'}, 'How many units of water stay on the grid.')},
     'islands': {
         'num_islands': (None, {'grid': GRID + ' It is changed: every island is sunk.'}, ISLANDS),
         'num_islands.sink': (None, {'r': ROW, 'c': COL + ' Off the grid or water, it does nothing.'}, 'Nothing: it changes `grid`.'),

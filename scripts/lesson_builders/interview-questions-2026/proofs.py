@@ -215,6 +215,55 @@ SUBARRAY_SUM = {
         ('conclusion', 'Count equal ones', r'\text{count} = \sum_r \binom{m_r}{2}', 'Each pair of places with the same remainder is one subarray; $m_r$ is how often $r$ came up', r'Here $\binom{4}{2} + \binom{2}{2} + \binom{1}{2} = 6 + 1 + 0 = 7$. The pass adds them up one end at a time.')),
 }
 
+TRAPPING_WATER = {
+    'brute-force': proof(
+        'tr-level', 'How high water stands over a bar', 'direct', 'Show that no more can stay, and then that this much does stay.',
+        r'The water over bar $i$ stands at $\min(L_i, R_i)$, so it holds $\min(L_i, R_i) - h_i$ units',
+        'Prove the formula in two halves. Ask where water above the lower wall would go, and then why water below it cannot move sideways.',
+        ('definition', 'The two walls', r'L_i = \max(h_0, \dots, h_i), \quad R_i = \max(h_i, \dots, h_{n-1})', 'The tallest bar on each side, bar $i$ itself included', 'So both are at least $h_i$, and the result is never negative.'),
+        ('step', 'No higher', r'\text{level} \le \min(L_i, R_i)', 'Say the lower wall is on the left: no bar from $i$ to the left end rises above $L_i$', 'Water above $L_i$ meets nothing on its way out to the left, so it runs off.'),
+        ('step', 'No lower', r'v < \min(L_i, R_i) \implies \text{a bar above } v \text{ on both sides}', 'The tallest bar on the left and the one on the right both reach higher than $v$', 'So water at this height is shut in between them and stays.'),
+        ('conclusion', 'Bar by bar', r'\text{water} = \sum_{i=0}^{n-1} \left( \min(L_i, R_i) - h_i \right)', 'Each bar is one unit wide, so its water is the height of its column', 'Here $0 + 3 + 1 + 2 + 0 + 1 + 0 = 7$.')),
+    'maxima': proof(
+        'tr-maxima', 'One comparison for each maximum', 'induction', 'Split off the last bar.',
+        r'The passes give $\text{left}[i] = L_i$ and $\text{right}[i] = R_i$ for every bar',
+        'Prove it by induction along the row. Ask for the first entry, and then what one more bar can change about a maximum.',
+        ('base', 'The first bar', r'\text{left}[0] = h_0 = L_0', 'The list starts as a copy of the heights', 'Nothing stands before bar 0.'),
+        ('inductive-step', 'One more bar', r'L_i = \max(\max(h_0, \dots, h_{i-1}),\, h_i) = \max(L_{i-1}, h_i)', 'The largest of several numbers is the largest of all but the last, or the last', 'So if `left[i - 1]` is right, `left[i]` is right.'),
+        ('conclusion', 'The right side is its mirror image', r'R_i = \max(R_{i+1}, h_i)', 'The same argument, starting from the last bar', 'Two comparisons for each bar in place of two scans: $O(n)$.')),
+    'insight': proof(
+        'tr-lower-side', 'The lower side can settle its bar', 'direct', 'Bound the wall that is not known yet from below.',
+        r'If $l \le r$ and $L_l \le R_r$, the water over bar $l$ stands at $L_l$',
+        'Prove that the bars between the two places do not matter. Ask what is known about the true right wall of bar l, and why more is not needed.',
+        ('given', 'What has been met', r'L_l = \max(h_0, \dots, h_l), \quad R_r = \max(h_r, \dots, h_{n-1})', 'The tallest bars met from either end', 'The bars strictly between $l$ and $r$ have not been looked at.'),
+        ('step', 'The true wall on the right', r'R_l = \max(h_l, \dots, h_{n-1}) \ge R_r', 'It is a maximum over more bars, those from $r$ on included', 'A tall bar between can only raise it. A low one changes nothing.'),
+        ('conclusion', 'The minimum is known', r'\min(L_l, R_l) = L_l \quad \text{since } L_l \le R_r \le R_l', 'The formula needs only the lower wall, and that is the one on the left', r'With $R_r \le L_l$ the same holds, mirrored, for bar $r$.')),
+    'optimal': proof(
+        'tr-pointers-correct', 'Every bar is settled once, and right', 'invariant', 'Say what is true at the top of each round.',
+        r'When the pointers have passed each other, `water` is the sum over all bars',
+        'Prove the loop invariant. Have the learner say which bars are settled at the start of a round, then why a round keeps that true, then why the loop ends.',
+        ('definition', 'At the top of a round', r'\text{water} = \sum_{i < l} w_i + \sum_{i > r} w_i', 'All bars outside the two pointers are settled; $w_i$ is the water over bar $i$', 'At the start there are none, and `water` is 0.'),
+        ('step', 'One round', r'H_l = L_l,\; H_r = R_r \implies \text{the lower side adds } w_l \text{ or } w_r', 'Both maxima have just been updated with the bars at the pointers, so the insight applies', 'The settled bar leaves the range between the pointers, so the statement holds again.'),
+        ('step', 'It ends', r'r - l + 1 \;\to\; r - l', 'Each round moves one pointer by one', 'After $n$ rounds no bar is left between them.'),
+        ('conclusion', 'The total', r'\text{water} = \sum_{i=0}^{n-1} w_i', 'Every bar has been settled exactly once', '$O(n)$ time. Two places, two maxima and a sum: $O(1)$ space.')),
+    'stack': proof(
+        'tr-layers', 'The layers fill every dip once', 'invariant', 'Look at the three bars that bound a layer, and at what lies between them.',
+        'Each unit of water is added by exactly one pop',
+        'Prove that layers neither overlap nor leave gaps. Ask how the heights on the stack run, and how high the bars between the wall and the new bar can be.',
+        ('definition', 'The waiting bars', r'h_{s_1} > h_{s_2} > \cdots > h_{s_k}', 'A bar is pushed only after all that are lower or equal have been popped', 'And every bar between two neighbours on the stack is no higher than the right one of the two.'),
+        ('step', 'A pop', r'\text{floor} = h_{s_k}, \quad \text{wall} = s_{k-1}, \quad h_{\text{wall}} > \text{floor}', 'All bars between `wall` and $i$ are at most `floor` high, and what lies below `floor` there is filled', r'So the units from `floor` to $\min(h_{\text{wall}}, h_i)$ over those $i - \text{wall} - 1$ bars are empty until now, and shut in on both sides.'),
+        ('step', 'No unit is missed', r'v < \min(L_j, R_j), \quad v \ge h_j', 'Take the first bar to the right of $j$ that is higher than $v$: when it comes, the nearest bar to the left that is higher than $v$ is still waiting', 'The pops down to that bar fill the dip between the two up to the lower of them, and this unit with it.'),
+        ('conclusion', 'Linear time', r'\text{pops} \le \text{pushes} = n', 'Each bar is pushed once and can be popped only once', 'The inner loop is long for some bars, but all its rounds together are at most $n$.')),
+    'grid': proof(
+        'tr-lowest-first', 'Why the lowest wall comes first', 'direct', 'Follow the water on its way out.',
+        'When a new cell is reached from the lowest wall, of height $b$, its water stands at $\\max(b, h)$',
+        'Prove both directions: water above that level gets out, and water below it does not. Ask what every way out has to cross.',
+        ('definition', 'The wall', r'W = \text{the cells in the heap}', 'Each way from a cell not reached yet to the edge of the grid crosses a cell of $W$', 'At the start $W$ is the whole border. A popped cell is replaced by all its new neighbours, so the ring stays closed.'),
+        ('step', 'No lower', r'\text{every way out rises to at least } \min_{w \in W} \text{level}(w) = b', 'It crosses $W$, and the heap gives the lowest of $W$', 'So water up to $b$ cannot leave.'),
+        ('step', 'No higher', r'\text{there is a way out that never rises above } \max(b, h)', 'From the cell to the popped wall, and from there the way by which that wall was reached', 'The levels popped never fall, so nothing on that way is higher than $b$.'),
+        ('conclusion', 'What to add, and what to push', r'\text{water} \mathrel{+}= \max(0, b - h), \quad \text{push } \max(b, h)', 'The cell now stands in the wall with its water', 'Taken in another order the first step fails: a lower wall elsewhere could let the water out.')),
+}
+
 SLIDING_WINDOW = {
     'insight': proof(
         'mw-ends-forward', 'The right end never steps back', 'direct', 'Adding letters to a window cannot uncover t.',
@@ -544,7 +593,7 @@ RATE_LIMITER = {
 }
 
 PROOFS = {(scene, step): found if isinstance(found, list) else [found]
-          for scene, steps in {'intervals': INTERVALS, 'merge-k-lists': MERGE_LISTS, 'subarray-sum-k': SUBARRAY_SUM, 'sliding-window': SLIDING_WINDOW, 'topological-sort': TOPOLOGICAL, 'word-ladder': WORD_LADDER,
+          for scene, steps in {'intervals': INTERVALS, 'merge-k-lists': MERGE_LISTS, 'subarray-sum-k': SUBARRAY_SUM, 'trapping-rain-water': TRAPPING_WATER, 'sliding-window': SLIDING_WINDOW, 'topological-sort': TOPOLOGICAL, 'word-ladder': WORD_LADDER,
                                'serialize-tree': SERIALIZE, 'word-break': WORD_BREAK, 'number-of-islands': ISLANDS, 'lru-cache': LRU, 'lfu-cache': LFU, 'rate-limiter': RATE_LIMITER}.items()
           for step, found in steps.items()}
 

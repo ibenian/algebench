@@ -18,6 +18,7 @@ import number_of_islands
 import rate_limiter
 import serialize_tree
 import subarray_sum
+import trapping_water
 import word_break
 import word_ladder
 
@@ -115,6 +116,8 @@ def code_derivations():
         (intervals.ROOMS_SOURCE, 'min_rooms'), (intervals.SWEEP_SOURCE, 'min_rooms_sweep'), (intervals.DAILY_SOURCE, 'servers_daily')))
     ss_pairs, ss_map, ss_longest, ss_divisible = (top_code(source, name) for source, name in (
         (subarray_sum.PAIRS_SOURCE, 'subarray_sum_pairs'), (subarray_sum.SOURCE, 'subarray_sum'), (subarray_sum.LONGEST_SOURCE, 'longest_sum_k'), (subarray_sum.DIVISIBLE_SOURCE, 'subarrays_div_by_k')))
+    tr_maxima, tr, tr_stack, tr_grid = (top_code(source, name) for source, name in (
+        (trapping_water.MAXIMA_SOURCE, 'trap_maxima'), (trapping_water.SOURCE, 'trap'), (trapping_water.STACK_SOURCE, 'trap_stack'), (trapping_water.GRID_SOURCE, 'trap_grid')))
     mk_chain, mk, mk_pairs, mk_runs = (top_code(source, name) for source, name in (
         (merge_lists.CHAIN_SOURCE, 'merge_one_by_one'), (merge_lists.SOURCE, 'merge_k_lists'), (merge_lists.PAIRS_SOURCE, 'merge_pairs'), (merge_lists.RUNS_SOURCE, 'merge_runs')))
     islands_queue = top_code(number_of_islands.BFS_SOURCE, 'num_islands_bfs')
@@ -824,6 +827,88 @@ def code_derivations():
                 step('new-key', 'Use the remainder as the key', 'seen now counts remainders. Nothing is subtracted for the look-up: the value looked for is the remainder itself.'),
                 step('keep-it-small', 'Keep only the remainder', 'The remainder after the next number depends only on the remainder so far, so the prefix sum need not be kept. The map has at most k entries.'),
                 step('write-it', 'Write it', 'The sum of no numbers leaves remainder 0, so the map starts as {0: 1}, as before.', code=ss_divisible),
+            ],
+        },
+        {
+            'id': 'tr-scan-to-maxima', 'title': 'Scan once, write it down', 'intent': 'optimize',
+            'from': {'file': 'tr-brute', 'function': 'trap_brute'}, 'to': {'file': 'tr-maxima', 'function': 'trap_maxima'},
+            'description': 'Every bar scans the whole row for its two walls, and neighbours scan almost the same bars. The tallest so far can be carried along in place of a new scan: O(n) time, at the price of two lists.',
+            'concepts': ['dsa.running-extreme', 'dsa.trapping-rain-water'],
+            'steps': [
+                step('same-scan', 'Find the repeated work', 'Which bars does the scan to the left look at for bar 3? And for bar 4?', leap=leap(
+                    'The same ones, and one more. The tallest up to bar 4 is the tallest up to bar 3, or bar 4 itself.',
+                    'So a maximum over the bars 0 to i follows from the one over 0 to i - 1 with a single comparison.',
+                    'You know the tallest of the first four bars. What do you need to look at to know it for the first five?',
+                    'The learner says only the fifth bar.',
+                    'the tallest bar on the left, for two bars in a row', 'brute-force', 'trapping-rain-water')),
+                step('both-sides', 'Do the same from the right', 'The tallest from bar i on follows from the one from bar i + 1 on. So this list is filled from the far end.'),
+                step('write-it', 'Three passes', 'Left maxima, right maxima, then min(left[i], right[i]) - height[i] for every bar.', code=tr_maxima),
+            ],
+        },
+        {
+            'id': 'tr-maxima-to-pointers', 'title': 'Drop the lists', 'intent': 'optimize',
+            'from': {'file': 'tr-maxima', 'function': 'trap_maxima'}, 'to': {'file': 'tr', 'function': 'trap'},
+            'description': 'The left list is read in the order it is written, so one number could replace it. The right list is not. But only the lower wall matters, and which side is lower can be told from the two ends: work inwards from both, and no list is needed.',
+            'concepts': ['dsa.two-pointers', 'dsa.running-extreme', 'dsa.trapping-rain-water'],
+            'steps': [
+                step('one-number', 'Look at how each list is read', 'The last pass goes from left to right. Which of the two lists could be replaced by one number kept up to date?', leap=leap(
+                    'The left one: left[i] is needed just when it has been worked out. right[i] is written from the other end, so it is not at hand.',
+                    'A list that is written and read in the same order holds only one value that matters at a time.',
+                    'In which order is left written, and in which order is it read? And right?',
+                    'The learner says left can go, and that right runs the other way.',
+                    'the two lists while the water is added up', 'maxima', 'trapping-rain-water')),
+                step('lower-wall', 'Ask which wall is needed', 'The tallest met from the left is 3, and from the right 4, with bars between that nobody has looked at. How high does water stand over the bar at left?', leap=leap(
+                    'At 3. The wall on the right is at least 4, whatever lies between, and only the lower wall counts.',
+                    'min(a, b) is a as soon as b is known to be at least a. The exact b is not needed.',
+                    'Could a bar in between change the water over this one? Try a very tall one, then a very low one.',
+                    'The learner says no for both, and states that the lower side can settle its bar.',
+                    'the two walls and the dark bars between them', 'insight', 'trapping-rain-water')),
+                step('move-lower', 'Move the lower side', 'Settle the bar on the side with the lower maximum and move that pointer in. Then ask again: a maximum may have grown, and the other side may be the lower one now.'),
+                step('write-it', 'Write the one pass', 'Update both maxima with the bars at the pointers, then settle one of the two.', code=tr),
+            ],
+        },
+        {
+            'id': 'tr-columns-to-layers', 'title': 'From columns to layers', 'intent': 'alternative',
+            'from': {'file': 'tr-maxima', 'function': 'trap_maxima'}, 'to': {'file': 'tr-stack', 'function': 'trap_stack'},
+            'description': 'All versions so far add the water over one bar at a time. It can also be cut into flat layers, each between two walls. Then one pass from the left is enough, with the bars that still wait for a right wall on a stack.',
+            'concepts': ['dsa.monotonic-stack', 'dsa.trapping-rain-water'],
+            'steps': [
+                step('layers', 'Cut it the other way', 'Look at the water between bar 0 and bar 4 as flat layers. What does a layer need?', leap=leap(
+                    'A floor, a wall on its left and a wall on its right. Its height is the lower wall minus the floor, its width the distance between the walls.',
+                    'The layer is complete at the moment its right wall comes. Until then the bars on its left have to wait.',
+                    'Walking from left to right, when do you know for sure how much a dip holds?',
+                    'The learner says when a higher bar comes.',
+                    'the layer three bars wide', 'stack', 'trapping-rain-water')),
+                step('who-waits', 'Keep only the bars that matter', 'When a bar comes, which earlier ones can still be a wall or a floor later?', leap=leap(
+                    'Only those higher than it. A lower or equal one is now behind a wall: it is a floor that has just been closed.',
+                    'So the waiting bars get lower and lower, and the ones to remove are always the last to have come: a stack.',
+                    'Bars 0, 2 and 3 are waiting, with heights 3, 2 and 1. Bar 4 is 4 high. Which are finished?',
+                    'The learner says all of them, the lowest first.',
+                    'the waiting bars when bar 4 arrives', 'stack', 'trapping-rain-water')),
+                step('no-left-wall', 'Mind the last pop', 'If the stack is empty after a pop, there is no wall on the left and nothing is held.'),
+                step('write-it', 'Write it', 'Keep places and not heights on the stack: the width needs them.', code=tr_stack),
+            ],
+        },
+        {
+            'id': 'tr-row-to-grid', 'title': 'From two ends to a border', 'intent': 'generalize',
+            'from': {'file': 'tr', 'function': 'trap'}, 'to': {'file': 'tr-grid', 'function': 'trap_grid'},
+            'description': 'On a grid the cells not reached yet are closed in by a whole ring of walls, not by two. The rule stays: the lowest wall decides. A min-heap finds it.',
+            'concepts': ['dsa.trapping-rain-water-ii', 'dsa.min-heap', 'dsa.flood-fill'],
+            'steps': [
+                step('ring', 'Find the two ends of a grid', 'In a row, water leaves at two ends. Where does it leave a grid?', leap=leap(
+                    'Over the border, all the way round. So the border cells are the first wall.',
+                    'The two pointers enclosed the bars not settled yet. Here a closed ring encloses the cells not reached yet, and it moves inwards.',
+                    'Which cells can never hold water?',
+                    'The learner says the border cells, and that they close in all the others.',
+                    'the pink border cells', 'grid', 'trapping-rain-water')),
+                step('lowest', 'Go in over the lowest wall', 'Which cell of the ring can be used to settle its neighbour for sure?', leap=leap(
+                    'The lowest. Every way out from the cells inside crosses the ring, so it goes at least that high.',
+                    'With two walls the lower one was found by one comparison. With many, a min-heap gives it.',
+                    'If you start at a wall of 4, and the ring has a gap of height 1 elsewhere, how high does water stand behind the 4?',
+                    'The learner sees that the water could leave through the gap, so the lowest wall has to come first.',
+                    'the gold cell', 'grid', 'trapping-rain-water')),
+                step('new-wall', 'Move the ring inwards', 'The neighbour joins the ring. Filled up to the level, it is a wall of that level; if it is higher, of its own height: max(level, height).'),
+                step('write-it', 'Write it', 'A heap of (level, row, column), and a set of the cells that are or were in the ring.', code=tr_grid),
             ],
         },
         {

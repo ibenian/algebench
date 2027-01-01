@@ -242,6 +242,26 @@ GROUPS = {
              'when': 'Only when every number is positive; then it needs no map.'},
         ],
     }],
+    'tr-brute': [{
+        'id': 'trap-water', 'title': 'Trap the rain water',
+        'prompt': 'Compare how each finds the two walls around a bar: scanning for them, writing them down, keeping only one maximum '
+                  'a side, or closing a dip when its right wall comes; whether it adds water column by column or layer by layer; '
+                  'and what each keeps in memory.',
+        'members': [
+            {'function': 'trap_brute', 'label': 'Scan to both sides',
+             'approach': 'For every bar, looks for the tallest on each side and adds the water over that bar. O(n²) time.',
+             'when': 'To say first in an interview: it states the formula the others rest on.'},
+            {'file': 'tr-maxima', 'function': 'trap_maxima', 'label': 'Two lists of maxima',
+             'approach': 'One pass from each side writes down the tallest so far; a third pass adds up. O(n) time and space.',
+             'when': 'When it must be right at once: the plainest O(n) version.'},
+            {'file': 'tr', 'function': 'trap', 'label': 'Two pointers',
+             'approach': 'The side with the lower maximum settles its bar and moves in. O(n) time, O(1) space.',
+             'when': 'The answer expected.'},
+            {'file': 'tr-stack', 'function': 'trap_stack', 'label': 'A stack, layer by layer',
+             'approach': 'Bars wait on a stack, lower and lower; a higher one closes a dip and fills a flat layer. O(n) time and space.',
+             'when': 'When the bars come one at a time from the left, or as practice for next-greater problems.'},
+        ],
+    }],
     'islands-brute': [{
         'id': 'islands', 'title': 'Count the islands',
         'prompt': 'Compare how each makes sure an island is counted once: searched again from every cell, sunk by '
