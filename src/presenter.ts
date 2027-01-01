@@ -1935,10 +1935,11 @@ function speak(text: string, into: HTMLElement, r: number, voice: SpeechVoice | 
         const end = () => { if (!finished) { finished = true;res(); } };
         into.textContent = text;
         const words = fadeLetters(into, 130);
-        // The chat follows the words as they come, as it does a reply.
+        // The chat keeps the end of what is said in view (stayAtBottom). Too long to be seen whole, it is followed word by word.
+        const chat = into.closest<HTMLElement>('#chat-messages');
         let k = 0;
         const follow = () => { if (r !== run || finished || k >= words.length) return;words[k++]!.scrollIntoView({block: 'nearest'});window.setTimeout(follow, 130); };
-        follow();
+        if (chat && into.offsetHeight > chat.clientHeight - 30) follow();
         const speakNow = window.algebenchSpeakText;
         // The next beat waits for the speech's own end (a failed or cut-off stream reports one too), however long
         // its voice takes to prepare and say: no guess at its length.

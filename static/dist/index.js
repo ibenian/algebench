@@ -53682,13 +53682,14 @@ function speak$2(text, into, r, voice = null) {
 		};
 		into.textContent = text;
 		const words = fadeLetters(into, 130);
+		const chat = into.closest("#chat-messages");
 		let k = 0;
 		const follow = () => {
 			if (r !== run$2 || finished || k >= words.length) return;
 			words[k++].scrollIntoView({ block: "nearest" });
 			window.setTimeout(follow, 130);
 		};
-		follow();
+		if (chat && into.offsetHeight > chat.clientHeight - 30) follow();
 		const speakNow = window.algebenchSpeakText;
 		if (speakNow) speakNow(text, () => {
 			into.textContent = text;
@@ -66703,6 +66704,30 @@ function localTime(now = /* @__PURE__ */ new Date()) {
 	const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 	return local + (offset < 0 ? "-" : "+") + pad(Math.floor(Math.abs(offset) / 60)) + ":" + pad(Math.abs(offset) % 60) + (zone ? " [" + zone + "]" : "");
 }
+// src/stay-at-bottom.ts
+/**
+* A chat read at its bottom stays there: whatever makes its newest message grow, or the chat itself smaller (suggestions
+* under it, a pane resized), the end of that message stays in view. Scrolled up to read back, it stays put.
+*/
+function stayAtBottom(box) {
+	let pinned = true, top = box.scrollTop;
+	box.addEventListener("scroll", () => {
+		if (box.scrollTop + box.clientHeight >= box.scrollHeight - 24) pinned = true;
+		else if (box.scrollTop < top) pinned = false;
+		top = box.scrollTop;
+	}, { passive: true });
+	const keep = () => {
+		if (pinned && box.clientHeight) box.scrollTop = box.scrollHeight;
+	};
+	new ResizeObserver(keep).observe(box);
+	new MutationObserver((changes) => {
+		if (changes.some((c) => c.target === box || box.lastElementChild?.contains(c.target))) keep();
+	}).observe(box, {
+		childList: true,
+		subtree: true,
+		characterData: true
+	});
+}
 // src/live-voice/readback.ts
 /** Chat can generate immediately. Only its automatic playback waits for the question. */
 var current;
@@ -69910,6 +69935,7 @@ function setupChat() {
 			switchPanelTab$1("chat");
 		}
 	});
+	stayAtBottom(document.getElementById("chat-messages"));
 	const input = document.getElementById("chat-input");
 	const sendBtn = document.getElementById("chat-send");
 	initChatTtsControls();

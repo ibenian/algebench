@@ -31,6 +31,7 @@ import type { BuildOp } from '/placement.js';
 import { moveCamera, moveSliders, navigateToPlace } from '/app-tools.js';
 import { stripGlossaryMarkers } from '/glossary-core.js';
 import { localTime } from '/local-time.js';
+import { stayAtBottom } from '/stay-at-bottom.js';
 import { beforeReply } from '/live-voice/readback.js';
 import { singleFlightSender } from '/chat-flight.js';
 import { LEARNING_MODE_INFO, captureScope, isLearningMode, learningModeContext, learningModeOf, learningSourceOf, loadSession, saveSession,
@@ -950,6 +951,7 @@ function setupChat(): void {
         }
     });
 
+    stayAtBottom(document.getElementById('chat-messages')!);
     const input = document.getElementById('chat-input') as HTMLTextAreaElement;
     const sendBtn = document.getElementById('chat-send')!;
     initChatTtsControls();
