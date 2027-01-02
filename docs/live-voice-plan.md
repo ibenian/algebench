@@ -253,6 +253,9 @@ The assistant is shown a still picture of the scene as the session starts and ea
 and `look` takes a new one. Type Along is sent only when Enter hands the code to the coach (or a pairing partner, or a bug
 hunt), or in Solo, once per change; Shift+Enter sends nothing. The page draws it itself (`src/live-voice/picture.ts`), so the browser asks for no screen
 sharing. Google bills a second with a picture at $0.105 a minute instead of $0.09; each is sent for two or three seconds.
+About 8 seconds after the last picture Google tells the model that its video is off, and it kept telling the learner so,
+whatever the instruction said. So while the talk goes on the page repeats the last picture every 4 seconds (`repeatDue`),
+which adds about 4% to the price of a minute; quiet for 12 seconds, it stops, so that the session can sleep.
 `zoom_picture` takes one of a
 named thing at its own size and a fifth more (`src/live-voice/things.ts`: a caption, an object, words on screen), or of a
 named part (`src/live-voice/zoom.ts`), drawn larger by the page while the learner's screen stays as it is; the 3D canvas

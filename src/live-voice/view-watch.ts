@@ -34,6 +34,13 @@ export class ViewWatch {
     }
 }
 
+/** Google tells the model that its video is off about 8 seconds after the last picture, and it then says so, again and
+ *  again. So the last one is repeated before that, while the talk goes on. */
+const REPEAT_MS = 4_000;
+/** Quiet for longer, nothing is repeated: it is to fall asleep, at a lower price, 15 seconds after the last word. */
+const TALK_MS = 12_000;
+export const repeatDue = (sentAt: number, quiet: number, now: number): boolean => now - sentAt >= REPEAT_MS && quiet < TALK_MS;
+
 /** Snapshot by value, including tensor cells edited in place. */
 export function sliderKey(sliders: Record<string, Pick<AlgeBenchSliderState, 'value' | 'values'>>): string {
     return JSON.stringify(Object.entries(sliders).map(([id, s]) => [id, s.values ?? s.value]));

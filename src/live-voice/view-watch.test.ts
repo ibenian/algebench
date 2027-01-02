@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sliderKey, ViewWatch } from './view-watch.js';
+import { repeatDue, sliderKey, ViewWatch } from './view-watch.js';
 
 test('at the start, then once for each view that settled', () => {
     const w = new ViewWatch();
@@ -44,4 +44,9 @@ test('pending slider changes survive standby and a failed capture, and use the l
     sliders.cell.values[1] = 4;
     assert.equal(watch.due(sliderKey(sliders), 15000), false);
     assert.equal(watch.due(sliderKey(sliders), 16000), true);
+});
+
+test('the last picture is repeated while the talk goes on, not in a silence', () => {
+    assert.deepEqual([repeatDue(0, 0, 3_900), repeatDue(0, 0, 4_000), repeatDue(0, 11_000, 20_000), repeatDue(0, 12_000, 20_000)],
+        [false, true, true, false]);
 });

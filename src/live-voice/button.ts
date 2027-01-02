@@ -32,7 +32,7 @@ import { Silence } from '/live-voice/silence.js';
 import { Heard, Hush, listen, untilTold } from '/live-voice/pace.js';
 import { Stuck } from '/live-voice/stuck.js';
 import { FRAME_GAP_MS, scenePicture, type PictureTarget } from '/live-voice/picture.js';
-import { sliderKey, ViewWatch } from '/live-voice/view-watch.js';
+import { repeatDue, sliderKey, ViewWatch } from '/live-voice/view-watch.js';
 import { isToolCall, parseArgs, type LiveEvent, type ToolHandler } from '/live-voice/tool-calls.js';
 import { PictureReceipt } from '/live-voice/picture-receipt.js';
 import { ScreenRequest } from '/live-voice/screen-request.js';
@@ -613,7 +613,7 @@ export function setupLiveVoice(): void {
             wordAt = 0;
             asked = null;
             queued = false;
-            pending = zoomed = null;
+            pending = zoomed = lastSent = null;
             floor = new Floor();
             // Muted stays muted in the new voice's session: the microphone must not open by itself.
             if (!changing) { muted = false; setLiveSoundOff(false); }
@@ -654,6 +654,8 @@ export function setupLiveVoice(): void {
     /** What the scene shows, in short: changes when it does. */
     const view = () => [focusKey(), lessonSpec?.title, currentSceneIndex, currentStepIndex, sliderKey(sceneSliders)].join('|');
     let nextFrameAt = 0, autoAfter = 0, queued = false;
+    /** The last picture sent in this session and when, to repeat it. */
+    let lastSent: { jpeg: string; at: number } | null = null;
     /** Enter was pressed in Type Along: its code is being judged, and the model is to see it too. */
     let codeEntered = false;
     window.addEventListener('algebench:codeentered', () => {
@@ -686,6 +688,7 @@ export function setupLiveVoice(): void {
             if (focusTarget() === 'typealong' && target !== 'typealong') throw new Error('Type Along is now in focus.');
             if (!client.showPicture(jpeg)) throw new Error('The Live data channel is not open.');
             nextFrameAt = Date.now() + FRAME_GAP_MS;
+            lastSent = { jpeg, at: Date.now() };
             if (frames === 3) autoAfter = Date.now() + 5000;
             if (!i) {
                 receipt.sent(code, source);
@@ -752,6 +755,12 @@ export function setupLiveVoice(): void {
                 queued = true;
                 showNote(asleep ? 'Picture queued · speak to wake' : 'Picture queued');
             }
+        }
+        // The very picture it has, so nothing is drawn, logged or said to be new.
+        if (lastSent && !pending && !asleep && state === 'live' && now >= nextFrameAt && repeatDue(lastSent.at, silence.quiet(now), now)
+            && client.showPicture(lastSent.jpeg)) {
+            lastSent.at = now;
+            nextFrameAt = now + FRAME_GAP_MS;
         }
         if (now - savedAt > SAVE_MS) remember();
         if (now - beatAt > SAVE_MS) { beatAt = now; calls.beat(now); }

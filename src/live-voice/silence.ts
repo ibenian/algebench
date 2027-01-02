@@ -13,6 +13,9 @@ export class Silence {
     /** Someone spoke, or something is going on. */
     broken(now: number): void { this.since = now; this.reminded = 0; }
 
+    /** For how long nobody has spoken, and nothing has gone on. */
+    quiet(now: number): number { return now - this.since; }
+
     /** What is due now, each once. */
     due(now: number): 'remind' | 'end' | null {
         const quiet = now - this.since;
