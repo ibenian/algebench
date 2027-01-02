@@ -149,8 +149,11 @@ we rely on lowering the voice plus `get_status`.
   and an end button.
 - **Tones:** new cues in `src/chime.ts`, distinct from the participants' join and leave: live start, live end, and a very
   soft reminder during long silences that the session is still open.
-- **Long silence:** after a few reminders the page ends the session, with a short goodbye.
-  In standby the model may be unable to speak first; if so, the browser's timer ends the session with the tone alone.
+- **Long silence:** after a few reminders the live voice says that the time is up and says goodbye, and then the page ends the
+  session. A session takes no text and sleeps by then, and only a voice wakes it: so the page plays it a recorded sentence
+  (`static/live-closing.mp3`) in place of the microphone, which the learner does not hear; a soft low note
+  every 2.5 seconds (`liveClosing`) tells them that something is going on. If no goodbye comes within about 8
+  seconds, or its speaker is off, the session ends with the tone alone.
 - **Errors:** microphone refused, connection lost or limit reached are said plainly, and the chat keeps working.
 
 ## Cost and safety

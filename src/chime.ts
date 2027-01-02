@@ -12,6 +12,7 @@
  * - liveStart / liveEnd: the live voice's (live-voice/button.ts), three notes up as it connects and down as it ends.
  *   liveError: two low notes, the second a tritone down: it broke off, or never began.
  *   liveOpen: one very soft note in a long silence, the session is still open.
+ *   liveClosing: the same kind of note, a fifth lower, again and again while the session is about to close.
  */
 
 let ctx: AudioContext | null = null;
@@ -49,6 +50,8 @@ const CUES = {
     liveTool: {notes: [1250], step: 0, attack: 0.005, ring: 0.18, wave: 'sine', peak: 0.07},
     /** One low E5: barely there. */
     liveOpen: {notes: [659.3], step: 0, ring: 0.6, wave: 'sine', peak: 0.05},
+    /** A4: liveOpen's, lower, and a little louder because low notes sound quieter. */
+    liveClosing: {notes: [440], step: 0, ring: 0.6, wave: 'sine', peak: 0.07},
 } as const satisfies Record<string, Cue>;
 
 /** Unlock Web Audio during the click, before Live waits for the network. */

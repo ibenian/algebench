@@ -54873,6 +54873,7 @@ function getCursor() {
 * - liveStart / liveEnd: the live voice's (live-voice/button.ts), three notes up as it connects and down as it ends.
 *   liveError: two low notes, the second a tritone down: it broke off, or never began.
 *   liveOpen: one very soft note in a long silence, the session is still open.
+*   liveClosing: the same kind of note, a fifth lower, again and again while the session is about to close.
 */
 var ctx = null;
 var heard = null;
@@ -54969,6 +54970,14 @@ var CUES = {
 		ring: .6,
 		wave: "sine",
 		peak: .05
+	},
+	/** A4: liveOpen's, lower, and a little louder because low notes sound quieter. */
+	liveClosing: {
+		notes: [440],
+		step: 0,
+		ring: .6,
+		wave: "sine",
+		peak: .07
 	}
 };
 /** Unlock Web Audio during the click, before Live waits for the network. */
@@ -73967,6 +73976,17 @@ function ahead(q, i) {
 	const { say: _say, explain: _explain, ...rest } = describe$1(q, i);
 	return rest;
 }
+/** What is not in the editor yet, and what puts it there: told only what a step is about, the voice described the code to
+*  come and never had it written. Empty after the last. */
+function toCome(q) {
+	const i = q.at;
+	if (i >= q.steps.length) return {};
+	const types = tidy(q.texts[i]) !== tidy(q.texts[i + 1]);
+	return {
+		not_in_the_editor_yet: q.steps.slice(i).map((s, k) => `${i + k + 1}/${q.steps.length} ${titleOf(s)}`),
+		to_go_on: `Call next: it ${types ? "writes" : "shows"} step ${i + 1}. Nothing else does.`
+	};
+}
 /** The steps by number and name, with what became of each. */
 var names$3 = (q) => q.steps.map((s, i) => `${i + 1}/${q.steps.length} ${titleOf(s)}${i + 1 < q.at || i + 1 === q.at && !q.showing ? " (done)" : i + 1 === q.at ? " (showing)" : ""}`);
 /** What the learner changed since the last step left the code; null when nothing did. */
@@ -74042,6 +74062,7 @@ async function prepareSteps(instruction) {
 		prepared: true,
 		of_steps: q.steps.length,
 		steps: q.steps.map((_, i) => ahead(q, i)),
+		...toCome(q),
 		can_draw: k.draws()
 	};
 }
@@ -74099,7 +74120,7 @@ async function nextStep(told = () => Promise.resolve(true)) {
 		shown: true,
 		...describe$1(q, at),
 		steps_left: q.steps.length - at - 1,
-		...q.steps[at + 1] ? {} : { last: true }
+		...q.steps[at + 1] ? toCome(q) : { last: true }
 	};
 }
 /** Where it is, with every step's contents. */
@@ -74123,6 +74144,7 @@ function stepsStatus() {
 		steps_left: q.steps.length - q.at,
 		steps: names$3(q),
 		coming: q.steps.slice(q.at).map((_, i) => ahead(q, q.at + i)),
+		...toCome(q),
 		...changed ? { learner_changed: changed } : {},
 		can_draw: board().draws()
 	};
@@ -74133,7 +74155,10 @@ function stepsBrief() {
 	return q ? {
 		at: `${q.at}/${q.steps.length}`,
 		steps_left: q.steps.length - q.at,
-		...q.steps[q.at] ? { then: titleOf(q.steps[q.at]) } : {},
+		...q.steps[q.at] ? {
+			then: titleOf(q.steps[q.at]),
+			to_go_on: toCome(q).to_go_on
+		} : {},
 		...!q.showing && learnerChanged(q) ? { learner_changed_the_code: true } : {}
 	} : null;
 }
@@ -82544,8 +82569,159 @@ function focusStatus(ctx) {
 	}
 	return { focus: "Main viewport" };
 }
+// src/live-voice/pace.ts
+/**
+* Keeps the live voice and what it shows together. Two things its model leaves to the app: it talks on while a tool is
+* slow ("still looking at it…", by design: no dead air), and it asks for the next step while still telling this one.
+* So the page listens to how loud the model really is, silences the talk of a long wait after its first sentence, and
+* holds a next step until the words about this one are over.
+*/
+/** Quieter than this is silence (RMS, 0 to 1). */
+var LEVEL = .01;
+/** A gap this long is a place to cut in a wait. */
+var GAP_MS = 300;
+/** Its first sentence in a wait gets no longer than this. */
+var FIRST_MS = 5e3;
+/** Said just before the call, it was that sentence. */
+var JUST_MS = 2500;
+/** A remark nobody asked for is over after this pause, once it said something, and goes on no longer than so many characters. */
+var REMARK_GAP_MS = 600;
+var REMARK_MIN = 25;
+var REMARK_MAX = 220;
+/** After the result: its answer is waited for, no longer than this. */
+var TAIL_MS = 6e3;
+/** Quiet for this long without having told a step, it is not going to. */
+var START_MS$2 = 6e3;
+/** A step is told once this much of what there is to say was said, in characters: a lone "right" is not telling it. */
+var enough = (say) => Math.min(say.trim().length * .4, 120);
+/** However long it talks about one: something is wrong. */
+var TELL_MS = 6e4;
+var sleep$1 = (ms) => new Promise((resolve) => {
+	setTimeout(resolve, ms);
+});
+/** When the model was last heard, from the sound itself: Google's events don't say when it stops. */
+var Heard = class {
+	constructor() {
+		this.at = 0;
+		this.since = 0;
+		this.learnerAt = 0;
+		this.words = [];
+	}
+	/** Words of the model's that are heard, as they are written down. */
+	said(text, now) {
+		this.words.push({
+			at: now,
+			n: text.length
+		});
+	}
+	saidSince(from) {
+		return this.words.reduce((sum, w) => w.at > from ? sum + w.n : sum, 0);
+	}
+	note(level, now) {
+		if (level < LEVEL) return;
+		if (now - this.at > GAP_MS) this.since = now;
+		this.at = now;
+	}
+	quietFor(now) {
+		return this.at ? now - this.at : Infinity;
+	}
+};
+/** A wait for a slow tool: `silent` once the first sentence is said. */
+var Hush = class {
+	constructor() {
+		this.silent = false;
+		this.began = 0;
+		this.ended = 0;
+		this.spoke = false;
+		this.remark = false;
+		this.kept = false;
+	}
+	get on() {
+		return !!this.began;
+	}
+	/** Something was shown to it that asks for no answer. Not while it talks, or owes the learner one. */
+	unasked(heard, now) {
+		if (this.on && !this.remark || heard.quietFor(now) < 900 || heard.learnerAt > heard.at) return;
+		this.end();
+		this.began = now;
+		this.remark = true;
+	}
+	/** It does something: what comes of it is heard. */
+	acts() {
+		if (this.remark) this.end();
+	}
+	begin(heard, now) {
+		this.began = now;
+		this.ended = 0;
+		this.silent = this.remark = false;
+		this.spoke = heard.quietFor(now) < JUST_MS;
+	}
+	/** The result is there. `kept`: another call must follow before there is anything to say. */
+	result(now, kept = false) {
+		if (this.on) {
+			this.ended = now;
+			this.kept = kept;
+		}
+	}
+	end() {
+		this.began = this.ended = 0;
+		this.silent = this.kept = this.remark = false;
+	}
+	/** The learner spoke: they are answered aloud, and it gets a sentence again. */
+	learner(now) {
+		if (this.remark) this.end();
+		else if (this.on) {
+			this.began = now;
+			this.silent = this.spoke = false;
+		}
+	}
+	update(heard, now) {
+		if (!this.on) return;
+		if (this.remark) {
+			const said = heard.saidSince(this.began), quiet = heard.quietFor(now);
+			if (said >= REMARK_MIN && quiet >= REMARK_GAP_MS || said >= REMARK_MAX && quiet >= GAP_MS) this.silent = true;
+			return;
+		}
+		const gap = heard.quietFor(now) >= GAP_MS;
+		if (this.ended && (!this.kept && gap || now - this.ended > TAIL_MS)) {
+			this.end();
+			return;
+		}
+		if (heard.at > this.began) this.spoke = true;
+		if (!this.silent && (this.spoke && gap || now - this.began > FIRST_MS)) this.silent = true;
+	}
+};
+/** Until what is said about the step that began at `from` is over: `say` was told, and it has been quiet since. Words
+*  already under way at `from` are not about it. False when it stayed quiet instead, unless the learner spoke: they may
+*  have asked to go on. */
+async function untilTold(heard, from, say = "", off = () => false) {
+	const asked = Date.now();
+	for (;;) {
+		const now = Date.now();
+		if (off() || now - from > TELL_MS) return true;
+		if (heard.quietFor(now) >= 900 && (heard.since > from && heard.saidSince(from) >= enough(say) || heard.learnerAt > from)) return true;
+		if (now - Math.max(asked, heard.at) > START_MS$2) return false;
+		await sleep$1(50);
+	}
+}
+/** Listens to the model's stream; returns how to stop. */
+function listen(stream, heard) {
+	const ctx = new AudioContext(), ear = ctx.createAnalyser();
+	ear.fftSize = 1024;
+	ctx.createMediaStreamSource(stream).connect(ear);
+	ctx.resume().catch(() => {});
+	const wave = new Float32Array(ear.fftSize);
+	const timer = setInterval(() => {
+		ear.getFloatTimeDomainData(wave);
+		heard.note(Math.sqrt(wave.reduce((sum, v) => sum + v * v, 0) / wave.length), Date.now());
+	}, 40);
+	return () => {
+		clearInterval(timer);
+		ctx.close().catch(() => {});
+	};
+}
 // src/live-voice/farewell.ts
-/** Only the automatic stop gets a spoken sign-off. */
+/** The automatic stop: the live voice itself says that the time is up, then the session closes. */
 var SILENCE_END = "It ended by itself after two minutes of silence.";
 /** Why it ended, when that is a failure: neither the learner nor the silence ended it. What Google said of it, if anything,
 *  tells more than that the connection closed. */
@@ -82557,52 +82733,23 @@ function errorOf(event) {
 	const text = typeof e === "string" ? e : e?.message ?? event.message;
 	return typeof text === "string" && text.trim() ? text.trim() : "Google reported an error.";
 }
-var phrases = /* @__PURE__ */ new Map([
-	["Turkish", ["tr-TR", "Görüşürüz!"]],
-	["Türkçe", ["tr-TR", "Görüşürüz!"]],
-	["English (UK)", ["en-GB", "See you soon!"]],
-	["Spanish", ["es", "¡Hasta pronto!"]],
-	["Chinese (Simplified)", ["zh-CN", "再见！"]],
-	["Hindi", ["hi", "फिर मिलेंगे।"]],
-	["Arabic", ["ar", "إلى اللقاء!"]],
-	["French", ["fr", "À bientôt !"]],
-	["Bengali", ["bn", "আবার দেখা হবে।"]],
-	["Portuguese", ["pt", "Até logo!"]],
-	["Russian", ["ru", "До встречи!"]],
-	["Urdu", ["ur", "پھر ملیں گے۔"]],
-	["Indonesian", ["id", "Sampai jumpa!"]],
-	["German", ["de", "Bis bald!"]],
-	["Japanese", ["ja", "またね！"]],
-	["Korean", ["ko", "또 만나요!"]],
-	["Vietnamese", ["vi", "Hẹn gặp lại!"]],
-	["Italian", ["it", "A presto!"]],
-	["Persian", ["fa", "خداحافظ!"]],
-	["Polish", ["pl", "Do zobaczenia!"]],
-	["Dutch", ["nl", "Tot ziens!"]],
-	["Swedish", ["sv", "Vi ses!"]],
-	["Norwegian", ["nb", "Vi sees!"]],
-	["Finnish", ["fi", "Nähdään!"]],
-	["Hungarian", ["hu", "Viszlát!"]],
-	["Hebrew", ["he", "להתראות!"]]
-]);
-function farewell(reason, language) {
-	if (reason !== "It ended by itself after two minutes of silence.") return null;
-	return phrases.get(language) ?? ["en-US", "See you soon!"];
-}
-/** The mic and billed session are already closed. Never delay a stop for speech. */
-function signOff(reason, language, chime) {
-	const words = farewell(reason, language);
-	if (!words) return chime();
-	try {
-		const synth = window.speechSynthesis;
-		if (!synth || synth.speaking || synth.pending) return chime();
-		const utterance = new SpeechSynthesisUtterance(words[1]);
-		utterance.lang = words[0];
-		utterance.onend = utterance.onerror = chime;
-		synth.speak(utterance);
-	} catch {
-		chime();
+/** It wakes from standby first, which takes a moment; quiet for this long, it is not going to say it. */
+var START_MS$1 = 8e3;
+/** However long it takes: the session is billed. */
+var MOST_MS = 25e3;
+/** A murmur while it listens is shorter than any goodbye, in characters. */
+var ENOUGH = 12;
+/** Until the model has said its goodbye, asked for at `from`; false when it did not. `off`: the session ended meanwhile. */
+async function untilGoodbye(heard, from, off, now = Date.now, wait = (ms) => new Promise((resolve) => {
+	setTimeout(resolve, ms);
+})) {
+	const asked = now();
+	while (!off() && now() - asked < MOST_MS) {
+		if (heard.saidSince(from) >= ENOUGH && heard.at > from && heard.quietFor(now()) >= 1350) return true;
+		if (now() - Math.max(asked, heard.at) > START_MS$1) return false;
+		await wait(50);
 	}
+	return false;
 }
 // src/live-voice/calls.ts
 /**
@@ -83790,7 +83937,7 @@ var chat = () => window.algebenchChatStatus?.(CHAT_MESSAGES) ?? {
 	working: false,
 	failure: ""
 };
-var sleep$1 = (ms) => new Promise((resolve) => {
+var sleep = (ms) => new Promise((resolve) => {
 	setTimeout(resolve, ms);
 });
 /** With every answer from the chat: the live voice does not hear it read, so it reads it itself, right away. */
@@ -83878,7 +84025,7 @@ var drawing = false;
 var playing = null;
 var animationPlaying = () => !!playing;
 /** One that is ready waits this long for the voice to start it, then starts by itself. */
-var START_MS$1 = 6e3;
+var START_MS = 6e3;
 var startTimer = 0;
 /** The call is over: nothing starts by itself any more. */
 var callOver = () => {
@@ -83976,7 +84123,7 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSpeaking,
 			};
 		}
 		if (args.section === "chat") {
-			for (const until = Date.now() + READING_MS; appSpeaking() && Date.now() < until;) await sleep$1(250);
+			for (const until = Date.now() + READING_MS; appSpeaking() && Date.now() < until;) await sleep(250);
 			return {
 				...chatStatus(chat(), (text) => written.some((w) => text.startsWith(w))),
 				said_aloud_by_the_team: saidAloud()
@@ -84000,11 +84147,13 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSpeaking,
 			const n = whole(args, "scene", 1, tree.length, "scene");
 			const steps = tree[n - 1].steps?.length ?? 0;
 			const step = args.step === void 0 ? 0 : whole(args, "step", 0, steps, `step in scene ${n},`);
+			const open = codeStepsOpen() ? ["Steps in the learner's editor are", "type_along"] : ownOpen() ? ["Your presentation is", "presentation"] : null;
+			if (open) throw new Error(`${open[0]} open, and the lesson stays where it is. To go on with that: ${open[1]}, action next. Only if the learner asked for another scene or step of the lesson itself: ${open[1]}, action stop, then this again.`);
 			navigateToPlace({
 				scene: n,
 				step
 			});
-			await sleep$1(CHECK_MS);
+			await sleep(CHECK_MS);
 			const now = scene();
 			const check = checkPlace({
 				scene: n,
@@ -84026,7 +84175,7 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSpeaking,
 			const bad = wanted.filter(([id, v]) => !Object.hasOwn(sliders, id) || v === null || v === "" || !Number.isFinite(Number(v)));
 			if (!wanted.length || bad.length) throw new Error(`Give numbers for these slider ids: ${ids.join(", ")}.`);
 			await moveSliders({ values: Object.fromEntries(wanted) });
-			await sleep$1(CHECK_MS);
+			await sleep(CHECK_MS);
 			const now = context().runtime?.sliders ?? {};
 			const asked = Object.fromEntries(wanted.map(([id, v]) => [id, Number(v)]));
 			const check = checkSliders(asked, now);
@@ -84048,7 +84197,7 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSpeaking,
 				const wanted = action === "toggle" ? !before.enabled : action === "on";
 				const view = typeof args.view === "string" && args.view ? chooseCamera(args.view) : void 0;
 				angleLock(action);
-				await sleep$1(view ? CAMERA_MS : CHECK_MS);
+				await sleep(view ? CAMERA_MS : CHECK_MS);
 				const lock = verifyLock(wanted, before.following && !view);
 				const pose = view && verifyView(view.key);
 				const check = pose && !pose.ok ? pose : lock;
@@ -84074,7 +84223,7 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSpeaking,
 				if (!args.position && !args.target || !point(args.position) || !point(args.target)) throw new Error(`Give a view (${cameraButtons().map((v) => v.name).join(", ")}), or a position or target as [x, y, z].`);
 				moveCamera(args);
 			}
-			await sleep$1(CAMERA_MS);
+			await sleep(CAMERA_MS);
 			const check = verifyView(key);
 			return {
 				check: report(check, `3D camera${name ? `: ${name}` : " moved"}`),
@@ -84083,7 +84232,7 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSpeaking,
 		},
 		async press_viewport_button(args) {
 			const pressed = pressViewportButton(String(args.button ?? ""));
-			await sleep$1(pressed.camera ? CAMERA_MS : CHECK_MS);
+			await sleep(pressed.camera ? CAMERA_MS : CHECK_MS);
 			const check = pressed.verify();
 			return {
 				check: report(check, pressed.name),
@@ -84175,7 +84324,7 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSpeaking,
 					did(`Type Along: step ${String(out.step)}`);
 					return {
 						...out,
-						next: `It is on their screen now: begin at once with what is new in this step, from say, in your own words. No look back at the steps before or at how it all began, no count of the steps, nothing of the next one.${out.last ? "" : " Do not ask whether to go on."} ${out.last ? "It is the last step; the keyboard is the learner's after it." : "Then wait for the learner if it asked something of them or they may want to speak; else call next: it waits by itself until you have finished speaking, and the next step's words come with it."}`
+						next: `It is on their screen now: begin at once with what is new in this step, from say, in your own words. No look back at the steps before or at how it all began, no count of the steps, nothing of the next one.${out.last ? "" : " Do not ask whether to go on."} ${out.last ? "It is the last step; the keyboard is the learner's after it." : "Then call next in this same turn, until no step is left: first the whole of it, no example, question or aside of your own before that. Stop only where this step leaves the learner a part to write, or when they speak. It waits by itself until you have finished speaking, and the next step's words come with it."}`
 					};
 				}
 				case "status": return stepsStatus();
@@ -84197,7 +84346,7 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSpeaking,
 					leaveTypeAlong();
 					if (document.body.classList.contains("dock-fullscreen")) document.querySelector(".dock-tab[data-dock-tab=\"scenes\"]")?.click();
 					focusScene();
-					await sleep$1(CHECK_MS);
+					await sleep(CHECK_MS);
 					did("Back to the main screen");
 					return {
 						on_screen: focusStatus(context()).focus,
@@ -84245,7 +84394,7 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSpeaking,
 					on_screen: false,
 					next: "It is drawn but not on screen, as something else is there now. Say so, and that it is in the library."
 				};
-				await sleep$1(SHOW_MS);
+				await sleep(SHOW_MS);
 				did(`Illustration: ${made.title}`);
 				const drawing = made.id ? document.querySelector(`.code-shown-visual[data-visual="${CSS.escape(made.id)}"]`) : null;
 				const source = drawing ? await showPicture("code", {
@@ -84274,7 +84423,7 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSpeaking,
 				const { title, steps } = card.stage.plan, name = title ?? "Animation";
 				did(`Animation: ${name}`);
 				const closed = async () => {
-					while (!card.closed) await sleep$1(300);
+					while (!card.closed) await sleep(300);
 					return false;
 				};
 				const ended = await Promise.race([replayAnimation(card, start), closed()]);
@@ -84294,7 +84443,7 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSpeaking,
 			};
 			const play = async (card, start) => {
 				clearTimeout(startTimer);
-				for (const until = Date.now() + SENTENCE_MS; voiceSpeaking() && Date.now() < until;) await sleep$1(100);
+				for (const until = Date.now() + SENTENCE_MS; voiceSpeaking() && Date.now() < until;) await sleep(100);
 				const mine = playing ?? run(card, start);
 				playing = mine;
 				try {
@@ -84329,7 +84478,7 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSpeaking,
 				const { card } = made;
 				startTimer = window.setTimeout(() => {
 					if (!playing && !cardPointing() && !card.closed && wanted()) play(card, 0).catch(() => {});
-				}, START_MS$1);
+				}, START_MS);
 				did("Animation ready");
 				return {
 					title: made.title,
@@ -84358,7 +84507,7 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSpeaking,
 				sent.then((ok) => {
 					if (!ok || chat().failure) did("Chat request failed");
 				}, () => did("Chat request failed"));
-				if (await Promise.race([sent.catch(() => false), sleep$1(ANSWER_MS).then(() => false)]) && !chat().failure) return {
+				if (await Promise.race([sent.catch(() => false), sleep(ANSWER_MS).then(() => false)]) && !chat().failure) return {
 					recipient: target.name,
 					message: target.text,
 					sent_to_chat: true,
@@ -84388,9 +84537,9 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSpeaking,
 					sent: true,
 					still_working: true
 				};
-				await sleep$1(250);
+				await sleep(250);
 			}
-			await sleep$1(500);
+			await sleep(500);
 			if (appSpeaking()) return readAloud();
 			const { failure, messages } = chat();
 			if (failure) {
@@ -84717,157 +84866,6 @@ var Silence = class {
 		return null;
 	}
 };
-// src/live-voice/pace.ts
-/**
-* Keeps the live voice and what it shows together. Two things its model leaves to the app: it talks on while a tool is
-* slow ("still looking at it…", by design: no dead air), and it asks for the next step while still telling this one.
-* So the page listens to how loud the model really is, silences the talk of a long wait after its first sentence, and
-* holds a next step until the words about this one are over.
-*/
-/** Quieter than this is silence (RMS, 0 to 1). */
-var LEVEL = .01;
-/** A gap this long is a place to cut in a wait. */
-var GAP_MS = 300;
-/** Its first sentence in a wait gets no longer than this. */
-var FIRST_MS = 5e3;
-/** Said just before the call, it was that sentence. */
-var JUST_MS = 2500;
-/** A remark nobody asked for is over after this pause, once it said something, and goes on no longer than so many characters. */
-var REMARK_GAP_MS = 600;
-var REMARK_MIN = 25;
-var REMARK_MAX = 220;
-/** After the result: its answer is waited for, no longer than this. */
-var TAIL_MS = 6e3;
-/** Quiet for this long without having told a step, it is not going to. */
-var START_MS = 6e3;
-/** A step is told once this much of what there is to say was said, in characters: a lone "right" is not telling it. */
-var enough = (say) => Math.min(say.trim().length * .4, 120);
-/** However long it talks about one: something is wrong. */
-var TELL_MS = 6e4;
-var sleep = (ms) => new Promise((resolve) => {
-	setTimeout(resolve, ms);
-});
-/** When the model was last heard, from the sound itself: Google's events don't say when it stops. */
-var Heard = class {
-	constructor() {
-		this.at = 0;
-		this.since = 0;
-		this.learnerAt = 0;
-		this.words = [];
-	}
-	/** Words of the model's that are heard, as they are written down. */
-	said(text, now) {
-		this.words.push({
-			at: now,
-			n: text.length
-		});
-	}
-	saidSince(from) {
-		return this.words.reduce((sum, w) => w.at > from ? sum + w.n : sum, 0);
-	}
-	note(level, now) {
-		if (level < LEVEL) return;
-		if (now - this.at > GAP_MS) this.since = now;
-		this.at = now;
-	}
-	quietFor(now) {
-		return this.at ? now - this.at : Infinity;
-	}
-};
-/** A wait for a slow tool: `silent` once the first sentence is said. */
-var Hush = class {
-	constructor() {
-		this.silent = false;
-		this.began = 0;
-		this.ended = 0;
-		this.spoke = false;
-		this.remark = false;
-		this.kept = false;
-	}
-	get on() {
-		return !!this.began;
-	}
-	/** Something was shown to it that asks for no answer. Not while it talks, or owes the learner one. */
-	unasked(heard, now) {
-		if (this.on && !this.remark || heard.quietFor(now) < 900 || heard.learnerAt > heard.at) return;
-		this.end();
-		this.began = now;
-		this.remark = true;
-	}
-	/** It does something: what comes of it is heard. */
-	acts() {
-		if (this.remark) this.end();
-	}
-	begin(heard, now) {
-		this.began = now;
-		this.ended = 0;
-		this.silent = this.remark = false;
-		this.spoke = heard.quietFor(now) < JUST_MS;
-	}
-	/** The result is there. `kept`: another call must follow before there is anything to say. */
-	result(now, kept = false) {
-		if (this.on) {
-			this.ended = now;
-			this.kept = kept;
-		}
-	}
-	end() {
-		this.began = this.ended = 0;
-		this.silent = this.kept = this.remark = false;
-	}
-	/** The learner spoke: they are answered aloud, and it gets a sentence again. */
-	learner(now) {
-		if (this.remark) this.end();
-		else if (this.on) {
-			this.began = now;
-			this.silent = this.spoke = false;
-		}
-	}
-	update(heard, now) {
-		if (!this.on) return;
-		if (this.remark) {
-			const said = heard.saidSince(this.began), quiet = heard.quietFor(now);
-			if (said >= REMARK_MIN && quiet >= REMARK_GAP_MS || said >= REMARK_MAX && quiet >= GAP_MS) this.silent = true;
-			return;
-		}
-		const gap = heard.quietFor(now) >= GAP_MS;
-		if (this.ended && (!this.kept && gap || now - this.ended > TAIL_MS)) {
-			this.end();
-			return;
-		}
-		if (heard.at > this.began) this.spoke = true;
-		if (!this.silent && (this.spoke && gap || now - this.began > FIRST_MS)) this.silent = true;
-	}
-};
-/** Until what is said about the step that began at `from` is over: `say` was told, and it has been quiet since. Words
-*  already under way at `from` are not about it. False when it stayed quiet instead, unless the learner spoke: they may
-*  have asked to go on. */
-async function untilTold(heard, from, say = "", off = () => false) {
-	const asked = Date.now();
-	for (;;) {
-		const now = Date.now();
-		if (off() || now - from > TELL_MS) return true;
-		if (heard.quietFor(now) >= 900 && (heard.since > from && heard.saidSince(from) >= enough(say) || heard.learnerAt > from)) return true;
-		if (now - Math.max(asked, heard.at) > START_MS) return false;
-		await sleep(50);
-	}
-}
-/** Listens to the model's stream; returns how to stop. */
-function listen(stream, heard) {
-	const ctx = new AudioContext(), ear = ctx.createAnalyser();
-	ear.fftSize = 1024;
-	ctx.createMediaStreamSource(stream).connect(ear);
-	ctx.resume().catch(() => {});
-	const wave = new Float32Array(ear.fftSize);
-	const timer = setInterval(() => {
-		ear.getFloatTimeDomainData(wave);
-		heard.note(Math.sqrt(wave.reduce((sum, v) => sum + v * v, 0) / wave.length), Date.now());
-	}, 40);
-	return () => {
-		clearInterval(timer);
-		ctx.close().catch(() => {});
-	};
-}
 // src/live-voice/stuck.ts
 /**
 * The live model can fall into a loop: it says that it waits for a result, though no tool is running, over and over in
@@ -85259,6 +85257,8 @@ var SAVE_MS = 3e3;
 var FOLD_MS = 5e3;
 /** Still speaking in a pause this short: between words, not after them. */
 var SOUND_MS = 700;
+/** Between two notes while the live voice is told that the time is up. */
+var CLOSING_TONE_MS = 2500;
 var GOES_ON = "Another character or voice reconnects; the conversation goes on.";
 /** As the learner reads them. */
 var SPEAKERS = {
@@ -85473,6 +85473,9 @@ function setupLiveVoice() {
 	let ticking = 0, noteTimer = 0;
 	let silence = new Silence(0), watch = new ViewWatch(), floor = new Floor();
 	const transcript = new Transcript();
+	/** It is saying goodbye, before the session closes by itself; and the transcripts of what the app told it. */
+	let leaving = false;
+	const notTheirs = /* @__PURE__ */ new Set();
 	const calls = new Calls();
 	transcript.character = character === NATURAL ? "" : character;
 	/** The lesson the session began in, and what was remembered of it then. */
@@ -85832,7 +85835,8 @@ function setupLiveVoice() {
 		}
 		if (type.startsWith("output.") && !hush.silent || type === "function_call") silence.broken(Date.now());
 		const unsaid = hush.silent && type === "output.transcript.delta" && transcript.isModel(event);
-		const learner = unsaid ? void 0 : transcript.add(event);
+		if (leaving && type === "output.transcript.start" && event.source === "user") notTheirs.add(String(event.transcript_id ?? ""));
+		const learner = unsaid || notTheirs.has(String(event.transcript_id ?? "")) ? void 0 : transcript.add(event);
 		if (learner) {
 			heard.learnerAt = Date.now();
 			stuck.learner(Date.now());
@@ -85895,6 +85899,8 @@ function setupLiveVoice() {
 			liveAt = Date.now();
 			calls.begin(liveAt);
 			silence = new Silence(liveAt);
+			leaving = false;
+			notTheirs.clear();
 			watch = new ViewWatch();
 			receipt = new PictureReceipt();
 			nextFrameAt = autoAfter = 0;
@@ -85922,7 +85928,6 @@ function setupLiveVoice() {
 			asleep = speaking = false;
 			if (was !== "ending") changing = false;
 			if (!changing) {
-				const silent = liveSoundOff();
 				muted = false;
 				setLiveSoundOff(false);
 				setSolo(false);
@@ -85936,9 +85941,7 @@ function setupLiveVoice() {
 				savedVersion = transcript.version;
 				foldMemory(lesson, summarise).then(showPast);
 				const failed = failure(reason, serverError);
-				if (!failed && was !== "connecting") signOff(silent ? "" : reason, getLanguage(), () => {
-					if (state === "idle") playChime("liveEnd");
-				});
+				if (!failed && was !== "connecting") playChime("liveEnd");
 				if (failed) showProblem(failed);
 				else if (reason) open(reason);
 				else if (!pop.hidden) status.textContent = "The call ended.";
@@ -86050,8 +86053,33 @@ function setupLiveVoice() {
 		}
 		const due = silence.due(now);
 		if (due === "remind") playChime("liveOpen");
-		if (due === "end") client.stop(SILENCE_END);
+		if (due === "end" && !leaving) leave();
 		paint();
+	}
+	/** Nobody has spoken for long: the live voice is told that the time is up, says so with a goodbye, and it closes. */
+	async function leave() {
+		const session = watch, off = () => session !== watch || state !== "live";
+		leaving = true;
+		if (!liveSoundOff() && !floor.taken && !handedOff) try {
+			const words = await (await fetch("/api/live/closing")).arrayBuffer();
+			if (off()) return;
+			hush.end();
+			setLoud();
+			const from = Date.now();
+			playChime("liveClosing");
+			const tone = setInterval(() => {
+				if (!off()) playChime("liveClosing");
+			}, CLOSING_TONE_MS);
+			try {
+				await client.tell(words);
+			} finally {
+				clearInterval(tone);
+			}
+			await untilGoodbye(heard, from, off);
+		} catch (e) {
+			console.warn("[live voice] it could not be told to say goodbye:", e);
+		}
+		if (!off()) client.stop(SILENCE_END);
 	}
 	const client = new LiveClient({
 		openSession,

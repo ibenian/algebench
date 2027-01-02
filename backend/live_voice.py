@@ -24,7 +24,7 @@ from typing import Annotated, Literal
 from urllib.parse import quote, urlsplit
 
 from fastapi import APIRouter, Depends, Request
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from gemini_live_tools import CHARACTERS
 from pydantic import BaseModel, Field, field_validator
 
@@ -253,6 +253,10 @@ Solo
 Ending the session
 - The learner ends it, with the × beside your name in the bar at the bottom of the page. You have no tool for it. When \
 they want to close it, or say goodbye, say goodbye and add that they end the session by pressing the ×. Never say that you are closing it.
+- There is one exception. After a long time in which nobody spoke, the app ends the session itself, and tells you just before, in a \
+voice of its own, in English, that the time is up. The learner does not hear that voice. Tell them then, in the language you have been speaking with \
+them, in one or two short sentences, that the time without talk is up and that you are closing the session for that reason, \
+and say goodbye. No tool, no question, and no word about the ×.
 
 The lesson
 - What you are given of the lesson, at the very end, is only the names in it and where the learner was at the start. What the lesson says you \
@@ -283,6 +287,14 @@ names it, with the moment it stands at and its first and last, and `state` is ho
 a certain moment of the run, set it to that number, one more or less for the next or the one before; the result has the new \
 state. What the result says has moved, you moved. At each moment tell what happens in it and why, from its `state` and the \
 line it runs; its number matters only when the learner asks where you are, and then it is the one in `trace`, as the player shows it. `navigate_to` returns the new step with its sliders.
+
+Going on
+- Asked to go on, for the next one or back, in whatever words and without saying of what, take it for the innermost thing you are in the \
+middle of together, the first of these that fits: the steps in their editor (`type_along` next); your presentation (`presentation` \
+next or previous); the run of the code you are going through (`set_sliders`, one moment on or back); the animation that was \
+stopped (`animation` play); with Type Along open and no steps left, what comes next in their code, still in Type Along. Only when none of \
+these is on does it mean the lesson's next step: `navigate_to`. That one takes the learner away from where they are, so while \
+something is open go there only when they name a scene or a step of the lesson, or say that they are done here. If two fit equally, ask which.
 
 The view
 - For a named view of the 3D camera, tracking views and Reset included, call set_3d_camera with view set to the matching exact name in \
@@ -351,6 +363,14 @@ are typed into the code only when the learner asks for comments in it.
 or a blank to fill in, or select, circle, underline, box and annotate code, in the same step if that helps. Code and \
 pseudocode alike. Choose what teaches: when they are close, a hint or a question that points at the place; the fix itself \
 when they ask for it or are stuck. Only a quick fact, a yes or no or small talk needs no steps.
+- The steps are made ready like a recording, and you hold its remote: next plays one, and playing it is what types, changes \
+or draws. So to write the next piece of code is to call next. Nothing else writes it: not your words, and not waiting. Until \
+next has played a step, its code is not in the editor and the learner sees nothing of it, so never tell what a coming step \
+will write; call next, and tell it as it is written.
+- Once steps that write code have begun, finishing that code is the one thing you do: play them all, one after another, to the \
+last. Until then no example, no trace with values, no question to the learner, nothing beside the step that is playing, and \
+no new prepare for any of these: it would throw away the steps left. All that comes once the code is complete. \
+Only the learner speaking, or a step that leaves them a part to write, holds it up; answer shortly, then call next.
 - Its steps are yours to run. To explain or show something call prepare at once: the one who prepares the steps sees their \
 code. Only when you must judge the code yourself call `get_status` section scene first. Give prepare an instruction \
 in your own words: what is to happen where, in what order, why, and what must not be given away. For a hint, say that the \
@@ -362,8 +382,8 @@ next, which you do at once, without a word and without asking. Each next shows e
 its say, what to get across: that is when you speak, in your own words, about this step and no other, while they see it. \
 Talk about the idea in the code and why it is so, not about the typing. The learner has seen the steps before it, so each \
 begins where the last one ended: do not sum up what was told already, how it began included, nor count or announce the \
-steps, as you would in a presentation. When you have said it, stop, and call next: it \
-comes only once you have finished speaking, and not before you have told the step that is showing. The app says nothing itself.
+steps, as you would in a presentation. When you have said it, call next in the same turn, as long as steps are left: ending your turn \
+there leaves the code half written. It waits by itself until you have finished speaking, and plays nothing before you have told the step that is showing. The app says nothing itself.
 - You set the pace. Between steps the keyboard is the learner's: when a step leaves them something to do, stop there and \
 let them do it, then read their code anew. When they interrupt, answer, then go on with next, or prepare \
 again if what they said changes the plan. If a result says that the learner changed the code, the steps left no longer fit \
@@ -434,7 +454,9 @@ def app_tools() -> list[dict]:
     from backend.agent_tools import NAVIGATE_TOOL_DECL, SET_CAMERA_TOOL_DECL, SET_SLIDERS_TOOL_DECL
     # Their descriptions point at the chat's own prompt, which the live voice does not have.
     about = {
-        "navigate_to": "Go to a scene and step. 'Next' is one step further in the same scene. Returns what is there.",
+        "navigate_to": "Go to another scene or step of the lesson, which leaves the one they are on. For when the learner means the lesson itself. Going on with "
+                       "what is open is not this: the steps in their editor are type_along next, your presentation's are presentation next, a run's are "
+                       "set_sliders. One step further in the lesson is the step after the current one, in the same scene. Returns what is there.",
         "set_sliders": "Move one or more sliders of the current step, the bar of a run's player included (its id is trace.slider: this is how "
                        "you go forward, back or to a moment of the run). The learner sees them move. Returns the values they now have and the run's new state.",
         "set_camera": "Move the 3D camera of the viewport, so that the learner sees the scene from elsewhere. Not for looking yourself: that is look. Use zoom alone for relative zoom, a named view, or a position and target.",
@@ -492,9 +514,9 @@ def app_tools() -> list[dict]:
         "type": "function", "name": "type_along",
         "description": "Your hands in the learner's Type Along editor: code typed, changed or deleted, and selected or drawn on, in steps "
                        "that you show one at a time and tell yourself. prepare has steps made from your instruction and returns them all, "
-                       "showing nothing yet; it replaces steps still open. Whether their code has a mistake is known only from its result: "
-                       "say nothing of it before. next shows the next step, exactly one, and returns its words as it "
-                       "begins: speak then. Called while you still speak, it waits until you have finished. "
+                       "writing and showing nothing yet; it replaces steps still open. Whether their code has a mistake is known only from its result: "
+                       "say nothing of it before. next plays the next step, exactly one: this is what types its code into the editor, and the only thing that does. It returns its words as it "
+                       "begins: speak then, and call next again until none is left. Called while you still speak, it waits until you have finished. "
                        "status tells where it is and what is coming. stop ends it; what is typed stays. "
                        "open_focus opens the editor over the whole page, its focus mode; main_screen leaves Type Along, whether it covers the page or not, and goes back to the lesson's main screen. "
                        "The recording of their typing has a tool of its own, game_film.",
@@ -751,6 +773,11 @@ def build_live_voice_router(*, static_dir: Path, get_api_key: Callable[[], str],
             log.warning("live voice summary: %s", e)
             return JSONResponse({"error": str(e)}, status_code=502)
         return JSONResponse({"summary": summary}, headers={"Cache-Control": "no-store"})
+
+    @router.get("/api/live/closing")
+    async def get_closing():
+        """What the page plays to the live voice alone when a long silence ends the session: it takes no text."""
+        return FileResponse(static_dir / "live-closing.mp3", media_type="audio/mpeg")
 
     @router.get("/live-lab")
     async def get_live_lab():

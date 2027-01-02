@@ -147,6 +147,18 @@ test('the words of a step come only as it begins', async () => {
     assert.ok((stepsStatus().coming as Record<string, unknown>[]).every(s => !('say' in s)));
 });
 
+test('each result says what is not written yet, and that next writes it', async () => {
+    const made = await prepareSteps('x');
+    assert.deepEqual(made.not_in_the_editor_yet, ['1/3 Fix a', '2/3 Point at b', '3/3 Add c']);
+    assert.match(String(made.to_go_on), /next: it writes step 1/);
+    const one = await nextStep();
+    assert.deepEqual(one.not_in_the_editor_yet, ['2/3 Point at b', '3/3 Add c']);
+    assert.match(String(one.to_go_on), /it shows step 2/);
+    await done();await nextStep();await done();
+    const last = await nextStep();
+    assert.equal('to_go_on' in last, false);
+});
+
 test('focus mode opens only where there is code', () => {
     assert.deepEqual(openFocus(), { focus_mode: 'open', can_draw: true });
     barred = 'no code';

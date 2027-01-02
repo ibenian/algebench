@@ -6,7 +6,7 @@ import { trackFocus, focusKey, focusTarget } from '/live-voice/focus.js';
  * opens, so choosing another starts a new one, given the end of the conversation to go on from. See docs/live-voice-plan.md.
  */
 import { Calls } from '/live-voice/calls.js';
-import { errorOf, failure, SILENCE_END, signOff } from '/live-voice/farewell.js';
+import { errorOf, failure, SILENCE_END, untilGoodbye } from '/live-voice/farewell.js';
 import { stopSteps } from '/live-voice/code-steps.js';
 import { filmPlaying } from '/live-voice/film.js';
 import { endOwn, OWN_EVENT, ownKept, ownOpen, ownStep, presenting } from '/presenter.js';
@@ -60,6 +60,8 @@ const SAVE_MS = 3_000;
 const FOLD_MS = 5_000;
 /** Still speaking in a pause this short: between words, not after them. */
 const SOUND_MS = 700;
+/** Between two notes while the live voice is told that the time is up. */
+const CLOSING_TONE_MS = 2500;
 const GOES_ON = 'Another character or voice reconnects; the conversation goes on.';
 /** As the learner reads them. */
 const SPEAKERS = { Learner: 'You', You: 'Live voice', Team: 'Team', Did: 'Done' };
@@ -252,6 +254,9 @@ export function setupLiveVoice(): void {
     let ticking = 0, noteTimer = 0;
     let silence = new Silence(0), watch = new ViewWatch(), floor = new Floor();
     const transcript = new Transcript();
+    /** It is saying goodbye, before the session closes by itself; and the transcripts of what the app told it. */
+    let leaving = false;
+    const notTheirs = new Set<string>();
     const calls = new Calls();
     transcript.character = character === NATURAL ? '' : character;
 
@@ -548,7 +553,9 @@ export function setupLiveVoice(): void {
         if ((type.startsWith('output.') && !hush.silent) || type === 'function_call') silence.broken(Date.now());
         // What the learner did not hear is not what was said: neither shown nor remembered.
         const unsaid = hush.silent && type === 'output.transcript.delta' && transcript.isModel(event);
-        const learner = unsaid ? undefined : transcript.add(event);
+        // The app's own words to the model come back as the learner's: they said nothing.
+        if (leaving && type === 'output.transcript.start' && event.source === 'user') notTheirs.add(String(event.transcript_id ?? ''));
+        const learner = unsaid || notTheirs.has(String(event.transcript_id ?? '')) ? undefined : transcript.add(event);
         if (learner) { heard.learnerAt = Date.now(); stuck.learner(Date.now()); hush.learner(Date.now()); setLoud(); }
         if (type === 'output.transcript.delta' && transcript.isModel(event)) {
             wordAt = Date.now();
@@ -595,6 +602,8 @@ export function setupLiveVoice(): void {
             liveAt = Date.now();
             calls.begin(liveAt);
             silence = new Silence(liveAt);
+            leaving = false;
+            notTheirs.clear();
             watch = new ViewWatch();
             receipt = new PictureReceipt();
             nextFrameAt = autoAfter = 0;
@@ -621,7 +630,6 @@ export function setupLiveVoice(): void {
             // The old voice's session is over and the new one is next; a new one that never connected is an end.
             if (was !== 'ending') changing = false;
             if (!changing) {
-                const silent = liveSoundOff();
                 muted = false;
                 setLiveSoundOff(false);
                 setSolo(false);   // nobody would be left to answer
@@ -636,8 +644,7 @@ export function setupLiveVoice(): void {
                 savedVersion = transcript.version;
                 void foldMemory(lesson, summarise).then(showPast);
                 const failed = failure(reason, serverError);
-                // The goodbye is speech too; the end tone is not.
-                if (!failed && was !== 'connecting') signOff(silent ? '' : reason, getLanguage(), () => { if (state === 'idle') playChime('liveEnd'); });
+                if (!failed && was !== 'connecting') playChime('liveEnd');
                 if (failed) showProblem(failed); else if (reason) open(reason); else if (!pop.hidden) status.textContent = 'The call ended.';
             }
         }
@@ -750,8 +757,30 @@ export function setupLiveVoice(): void {
         if (now - beatAt > SAVE_MS) { beatAt = now; calls.beat(now); }
         const due = silence.due(now);
         if (due === 'remind') playChime('liveOpen');
-        if (due === 'end') void client.stop(SILENCE_END);
+        if (due === 'end' && !leaving) void leave();
         paint();
+    }
+
+    /** Nobody has spoken for long: the live voice is told that the time is up, says so with a goodbye, and it closes. */
+    async function leave(): Promise<void> {
+        const session = watch, off = () => session !== watch || state !== 'live';
+        leaving = true;
+        // Nobody would hear it: it just closes.
+        if (!liveSoundOff() && !floor.taken && !handedOff) {
+            try {
+                const words = await (await fetch('/api/live/closing')).arrayBuffer();
+                if (off()) return;
+                hush.end();
+                setLoud();
+                const from = Date.now();
+                // The learner does not hear the words: a soft note, now and then, says that something is going on.
+                playChime('liveClosing');
+                const tone = setInterval(() => { if (!off()) playChime('liveClosing'); }, CLOSING_TONE_MS);
+                try { await client.tell(words); } finally { clearInterval(tone); }
+                await untilGoodbye(heard, from, off);
+            } catch (e) { console.warn('[live voice] it could not be told to say goodbye:', e); }
+        }
+        if (!off()) void client.stop(SILENCE_END);
     }
 
     const client = new LiveClient({ openSession, tools, onHeard: () => { silence.broken(Date.now()); },

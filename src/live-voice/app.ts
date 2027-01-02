@@ -19,7 +19,7 @@ import { SOLO_TOLD, setSolo, soloOn, voiceRoster, voiceStatus } from '/participa
 import { chatStatus, lessonText, runStatus, sceneStatus, screenStatus } from '/live-voice/app-context.js';
 import { endOwn, ownAgain, ownKept, ownOpen, ownPresentation, ownStep, presenterOn, presenting, type CodeMode, type OwnStep } from '/presenter.js';
 import { FILM_MOVES, filmStatus, moveFilm } from '/live-voice/film.js';
-import { leaveTypeAlong, nextStep, openFocus, prepareSteps, stepsStatus, stopSteps } from '/live-voice/code-steps.js';
+import { codeStepsOpen, leaveTypeAlong, nextStep, openFocus, prepareSteps, stepsStatus, stopSteps } from '/live-voice/code-steps.js';
 import { checkPlace, checkSliders, checkZoom, type Check } from '/live-voice/check.js';
 import { codeForPresenter, codePanelFiles, codePanelView, codeView, illustrationsForPresenter, shownCodePath, structureForPresenter } from '/code-panel.js';
 import { lessonId } from '/lesson-id.js';
@@ -215,6 +215,9 @@ export function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSp
             const n = whole(args, 'scene', 1, tree.length, 'scene');
             const steps = tree[n - 1]!.steps?.length ?? 0;
             const step = args.step === undefined ? 0 : whole(args, 'step', 0, steps, `step in scene ${n},`);
+            // "Next" said over open steps means those: the lesson moving on would end them.
+            const open = codeStepsOpen() ? ['Steps in the learner\'s editor are', 'type_along'] : ownOpen() ? ['Your presentation is', 'presentation'] : null;
+            if (open) throw new Error(`${open[0]} open, and the lesson stays where it is. To go on with that: ${open[1]}, action next. Only if the learner asked for another scene or step of the lesson itself: ${open[1]}, action stop, then this again.`);
             navigateToPlace({ scene: n, step });
             await sleep(CHECK_MS);
             const now = scene();
@@ -349,7 +352,7 @@ export function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSp
                     if (!out.shown) return { ...out, next: again };
                     did(`Type Along: step ${String(out.step)}`);
                     return { ...out, next: `It is on their screen now: begin at once with what is new in this step, from say, in your own words. No look back at the steps before or at how it all began, no count of the steps, nothing of the next one.${out.last ? '' : ' Do not ask whether to go on.'} ${out.last
-                        ? 'It is the last step; the keyboard is the learner\'s after it.' : 'Then wait for the learner if it asked something of them or they may want to speak; else call next: it waits by itself until you have finished speaking, and the next step\'s words come with it.'}` };
+                        ? 'It is the last step; the keyboard is the learner\'s after it.' : 'Then call next in this same turn, until no step is left: first the whole of it, no example, question or aside of your own before that. Stop only where this step leaves the learner a part to write, or when they speak. It waits by itself until you have finished speaking, and the next step\'s words come with it.'}` };
                 }
                 case 'status': return stepsStatus();
                 case 'stop': {

@@ -117,6 +117,16 @@ function ahead(q: Sequence, i: number) {
     return rest;
 }
 
+/** What is not in the editor yet, and what puts it there: told only what a step is about, the voice described the code to
+ *  come and never had it written. Empty after the last. */
+function toCome(q: Sequence): Record<string, unknown> {
+    const i = q.at;
+    if (i >= q.steps.length) return {};
+    const types = tidy(q.texts[i]!) !== tidy(q.texts[i + 1]!);
+    return { not_in_the_editor_yet: q.steps.slice(i).map((s, k) => `${i + k + 1}/${q.steps.length} ${titleOf(s)}`),
+        to_go_on: `Call next: it ${types ? 'writes' : 'shows'} step ${i + 1}. Nothing else does.` };
+}
+
 /** The steps by number and name, with what became of each. */
 const names = (q: Sequence) => q.steps.map((s, i) => `${i + 1}/${q.steps.length} ${titleOf(s)}${i + 1 < q.at || (i + 1 === q.at && !q.showing) ? ' (done)' : i + 1 === q.at ? ' (showing)' : ''}`);
 
@@ -165,7 +175,7 @@ export async function prepareSteps(instruction: string): Promise<Record<string, 
     const q: Sequence = { instruction, place, steps: out.steps, at: 0, texts: textsOf(text, out.steps), left: text, showing: null, waiting: false, began: 0, reminded: false };
     sequence = q;
     last = null;
-    return { prepared: true, of_steps: q.steps.length, steps: q.steps.map((_, i) => ahead(q, i)), can_draw: k.draws() };
+    return { prepared: true, of_steps: q.steps.length, steps: q.steps.map((_, i) => ahead(q, i)), ...toCome(q), can_draw: k.draws() };
 }
 
 /** Show the next step, exactly one: answers as it begins, so that it is told while it is shown. The one before is over
@@ -205,7 +215,7 @@ export async function nextStep(told: (since: number, say: string, off: () => boo
         if (!done) end(`Step ${at + 1} was stopped before its end: the learner took the keyboard back, or something else began to speak.`);
         else if (q.at >= q.steps.length) end('Every step was shown.');
     });
-    return { shown: true, ...describe(q, at), steps_left: q.steps.length - at - 1, ...(q.steps[at + 1] ? {} : { last: true }) };
+    return { shown: true, ...describe(q, at), steps_left: q.steps.length - at - 1, ...(q.steps[at + 1] ? toCome(q) : { last: true }) };
 }
 
 /** Where it is, with every step's contents. */
@@ -216,14 +226,14 @@ export function stepsStatus(): Record<string, unknown> {
     const changed = q.showing ? null : learnerChanged(q);
     return {
         open: true, instruction: q.instruction, at: `${q.at}/${q.steps.length}`, showing_now: !!q.showing, steps_left: q.steps.length - q.at,
-        steps: names(q), coming: q.steps.slice(q.at).map((_, i) => ahead(q, q.at + i)), ...(changed ? { learner_changed: changed } : {}), can_draw: board().draws(),
+        steps: names(q), coming: q.steps.slice(q.at).map((_, i) => ahead(q, q.at + i)), ...toCome(q), ...(changed ? { learner_changed: changed } : {}), can_draw: board().draws(),
     };
 }
 
 /** In short, for the results of other tools; null when none is open. */
 export function stepsBrief(): Record<string, unknown> | null {
     const q = keyboard && open();
-    return q ? { at: `${q.at}/${q.steps.length}`, steps_left: q.steps.length - q.at, ...(q.steps[q.at] ? { then: titleOf(q.steps[q.at]!) } : {}), ...(!q.showing && learnerChanged(q) ? { learner_changed_the_code: true } : {}) } : null;
+    return q ? { at: `${q.at}/${q.steps.length}`, steps_left: q.steps.length - q.at, ...(q.steps[q.at] ? { then: titleOf(q.steps[q.at]!), to_go_on: toCome(q).to_go_on } : {}), ...(!q.showing && learnerChanged(q) ? { learner_changed_the_code: true } : {}) } : null;
 }
 
 /** End it: what is typed stays, also a step half done. False when there was none. */

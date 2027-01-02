@@ -236,6 +236,9 @@ def test_the_app_tools_are_plain_json_schema_and_each_has_a_handler():
     assert show["properties"]["illustration"]["enum"] == ["off", "with", "only"]
     assert "repeat the last" in show["properties"]["question"]["description"]
     hands = next(t for t in tools if t["name"] == "type_along")["parameters"]
+    # Going on with what is open is not the lesson's next step.
+    go = next(t for t in tools if t["name"] == "navigate_to")["description"]
+    assert "type_along next" in go and "presentation next" in go
     assert hands["properties"]["action"]["enum"] == ["prepare", "next", "status", "stop", "open_focus", "main_screen"] and hands["required"] == ["action"]
     film = next(t for t in tools if t["name"] == "game_film")["parameters"]
     assert film["properties"]["action"]["enum"] == ["status", "play", "pause", "stop", "goto", "review"] and film["required"] == ["action"]
@@ -315,3 +318,8 @@ def test_clock_available_in_status_and_chat():
     stamp = "2026-12-24T00:13:25+03:00 [Europe/Istanbul]"
     assert stamp in build_system_prompt({"currentTime": stamp})
     assert "BAD_CLOCK" not in build_system_prompt({"currentTime": stamp + "\nBAD_CLOCK"})
+
+
+def test_what_tells_the_voice_that_the_time_is_up_is_served_as_sound():
+    res = client().get("/api/live/closing")
+    assert res.status_code == 200 and res.headers["content-type"] == "audio/mpeg" and len(res.content) > 10_000

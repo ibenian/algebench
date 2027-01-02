@@ -1,6 +1,7 @@
+import { DONE_MS, type Heard } from '/live-voice/pace.js';
 import type { LiveEvent } from '/live-voice/tool-calls.js';
 
-/** Only the automatic stop gets a spoken sign-off. */
+/** The automatic stop: the live voice itself says that the time is up, then the session closes. */
 export const SILENCE_END = 'It ended by itself after two minutes of silence.';
 
 /** Why it ended, when that is a failure: neither the learner nor the silence ended it. What Google said of it, if anything,
@@ -15,37 +16,22 @@ export function errorOf(event: LiveEvent): string {
     return typeof text === 'string' && text.trim() ? text.trim() : 'Google reported an error.';
 }
 
-const phrases = new Map<string, [string, string]>([
-    ['Turkish', ['tr-TR', 'Görüşürüz!']], ['Türkçe', ['tr-TR', 'Görüşürüz!']],
-    ['English (UK)', ['en-GB', 'See you soon!']], ['Spanish', ['es', '¡Hasta pronto!']],
-    ['Chinese (Simplified)', ['zh-CN', '再见！']], ['Hindi', ['hi', 'फिर मिलेंगे।']],
-    ['Arabic', ['ar', 'إلى اللقاء!']], ['French', ['fr', 'À bientôt !']],
-    ['Bengali', ['bn', 'আবার দেখা হবে।']], ['Portuguese', ['pt', 'Até logo!']],
-    ['Russian', ['ru', 'До встречи!']], ['Urdu', ['ur', 'پھر ملیں گے۔']],
-    ['Indonesian', ['id', 'Sampai jumpa!']], ['German', ['de', 'Bis bald!']],
-    ['Japanese', ['ja', 'またね！']], ['Korean', ['ko', '또 만나요!']],
-    ['Vietnamese', ['vi', 'Hẹn gặp lại!']], ['Italian', ['it', 'A presto!']],
-    ['Persian', ['fa', 'خداحافظ!']], ['Polish', ['pl', 'Do zobaczenia!']],
-    ['Dutch', ['nl', 'Tot ziens!']], ['Swedish', ['sv', 'Vi ses!']],
-    ['Norwegian', ['nb', 'Vi sees!']], ['Finnish', ['fi', 'Nähdään!']],
-    ['Hungarian', ['hu', 'Viszlát!']], ['Hebrew', ['he', 'להתראות!']],
-]);
+/** It wakes from standby first, which takes a moment; quiet for this long, it is not going to say it. */
+const START_MS = 8_000;
+/** However long it takes: the session is billed. */
+const MOST_MS = 25_000;
+/** A murmur while it listens is shorter than any goodbye, in characters. */
+const ENOUGH = 12;
 
-export function farewell(reason: string, language: string): [string, string] | null {
-    if (reason !== SILENCE_END) return null;
-    return phrases.get(language) ?? ['en-US', 'See you soon!'];
-}
-
-/** The mic and billed session are already closed. Never delay a stop for speech. */
-export function signOff(reason: string, language: string, chime: () => void): void {
-    const words = farewell(reason, language);
-    if (!words) return chime();
-    try {
-        const synth = window.speechSynthesis;
-        if (!synth || synth.speaking || synth.pending) return chime();
-        const utterance = new SpeechSynthesisUtterance(words[1]);
-        utterance.lang = words[0];
-        utterance.onend = utterance.onerror = chime;
-        synth.speak(utterance);
-    } catch { chime(); }
+/** Until the model has said its goodbye, asked for at `from`; false when it did not. `off`: the session ended meanwhile. */
+export async function untilGoodbye(heard: Heard, from: number, off: () => boolean, now = Date.now,
+    wait = (ms: number) => new Promise<void>(resolve => { setTimeout(resolve, ms); })): Promise<boolean> {
+    const asked = now();
+    while (!off() && now() - asked < MOST_MS) {
+        // More than one of its sentences: a pause between two is shorter.
+        if (heard.saidSince(from) >= ENOUGH && heard.at > from && heard.quietFor(now()) >= DONE_MS * 1.5) return true;
+        if (now() - Math.max(asked, heard.at) > START_MS) return false;
+        await wait(50);
+    }
+    return false;
 }

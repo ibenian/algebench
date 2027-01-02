@@ -4,6 +4,7 @@
  * speech, and only then answers it. What is said while it is being given waits its turn behind it.
  *
  * The model is never given what the app says: through the microphone it is the learner's to it. It reads it (unheard.ts).
+ * The one exception is `tell`: an open session takes no text, and only a voice wakes it from standby.
  */
 import { speechParts } from '/live-voice/speech-parts.js';
 
@@ -42,6 +43,17 @@ export class HeldMic {
             this.playing?.stop();
             if (!this.recorder) this.record();
         } else if (!this.passing) void this.passOn();
+    }
+
+    /** Say this to the model alone, in place of the learner, who does not hear it and is not heard from here on. */
+    async tell(words: ArrayBuffer): Promise<void> {
+        const sound = await this.ctx.decodeAudioData(words);
+        if (this.closed) return;
+        this.live.gain.value = 0;
+        const source = this.ctx.createBufferSource();
+        source.buffer = sound;
+        source.connect(this.out);
+        await new Promise<void>(resolve => { source.onended = () => { resolve(); }; source.start(); });
     }
 
     close(): void {

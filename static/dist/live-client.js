@@ -120,6 +120,7 @@ function speechParts(samples, rate) {
 * speech, and only then answers it. What is said while it is being given waits its turn behind it.
 *
 * The model is never given what the app says: through the microphone it is the learner's to it. It reads it (unheard.ts).
+* The one exception is `tell`: an open session takes no text, and only a voice wakes it from standby.
 */
 var HeldMic = class {
 	/** `onHeard`: speech was kept and is on its way to the model. */
@@ -148,6 +149,21 @@ var HeldMic = class {
 			this.playing?.stop();
 			if (!this.recorder) this.record();
 		} else if (!this.passing) this.passOn();
+	}
+	/** Say this to the model alone, in place of the learner, who does not hear it and is not heard from here on. */
+	async tell(words) {
+		const sound = await this.ctx.decodeAudioData(words);
+		if (this.closed) return;
+		this.live.gain.value = 0;
+		const source = this.ctx.createBufferSource();
+		source.buffer = sound;
+		source.connect(this.out);
+		await new Promise((resolve) => {
+			source.onended = () => {
+				resolve();
+			};
+			source.start();
+		});
 	}
 	close() {
 		this.closed = true;
@@ -393,6 +409,10 @@ var LiveClient = class {
 	/** While held, the model hears nothing; what the learner says is kept, and given to it afterwards. */
 	holdMic(on) {
 		this.held?.hold(on);
+	}
+	/** Say recorded words to the model alone; the learner is not heard after it, so only for the end of a session. */
+	async tell(words) {
+		await this.held?.tell(words);
 	}
 	/** Put a picture in the model's view: a base64 JPEG, under 48 KiB, at most one a second. */
 	showPicture(jpeg) {

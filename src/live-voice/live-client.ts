@@ -131,6 +131,9 @@ export class LiveClient {
     /** While held, the model hears nothing; what the learner says is kept, and given to it afterwards. */
     holdMic(on: boolean): void { this.held?.hold(on); }
 
+    /** Say recorded words to the model alone; the learner is not heard after it, so only for the end of a session. */
+    async tell(words: ArrayBuffer): Promise<void> { await this.held?.tell(words); }
+
     /** Put a picture in the model's view: a base64 JPEG, under 48 KiB, at most one a second. */
     showPicture(jpeg: string): boolean { return this.send({ event_type: 'input.video.append', mime_type: 'image/jpeg', data: jpeg }); }
 
