@@ -74795,6 +74795,8 @@ function setupCodePractice() {
 	/** The derivation this block is being worked through (Code it / Let me code), while Type along stays on it. */
 	let deriving = null;
 	let focused = false, setFocus = () => {};
+	/** This block's film is looked up: whether its recording goes on is known. */
+	let filmReady = Promise.resolve();
 	/** Game Film: the recording of this block going on (null: off, or nothing typed yet), and, while a film plays in the
 	*  editor, the learner's own code, put aside. */
 	let recorder = null, filmKept = null;
@@ -75028,10 +75030,14 @@ function setupCodePractice() {
 			return;
 		}
 		const at = key;
-		aiLine("the learner is back at code they typed earlier, as they left it, and you reviewed it already. Welcome them back to it and say they can carry on, or ask you for a hand.", "Your code is as you left it. Carry on, or ask me for a hand.").then((text) => {
+		filmHere().then(async (kept) => {
+			if (key !== at) return;
+			const text = await aiLine(`the learner is back at code they typed earlier, as they left it, and you reviewed it already. Welcome them back to it and say they can carry on, or ask you for a hand.${!kept ? "" : kept.live ? " Say too that their game film of it is still recording: the button below stops it, to go over it with the coach." : " Say too that there is a game film of them writing it, which the button below opens, to go over with the coach."}`, `Your code is as you left it. Carry on, or ask me for a hand.${!kept ? "" : ` ${filmNote(kept.live)}`}`);
 			if (key !== at || assisting || report.querySelector(".chat-msg")) return;
 			if (routineAloud()) claimFloor();
-			offerHelp(message("assistant", voiced(Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: text })), text));
+			const body = voiced(Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: text })), msg = message("assistant", body, text);
+			if (kept) body.append(filmRow(kept.film));
+			offerHelp(msg);
 			if (routineAloud()) window.algebenchSpeakText?.(text, void 0, "coach");
 		});
 	}
@@ -75292,7 +75298,7 @@ function setupCodePractice() {
 			input.disabled = false;
 			input.value = attempt.text;
 			score = null;
-			openFilm();
+			filmReady = openFilm();
 			if (untouched) noteSession();
 			paintVisual();
 			lastReviewed = attempt.reviewed != null ? reviewKey(attempt.reviewed) : "";
@@ -75310,7 +75316,11 @@ function setupCodePractice() {
 				pairBase = new Set(score?.lines.filter((l) => l.similarity === 1).map((l) => l.line));
 				pairBaseOther = exactOther();
 				trimPairTail();
-				offerHelp(message("assistant", Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: ownLine("stillPairing") })));
+				const body = Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: ownLine("stillPairing") });
+				offerHelp(message("assistant", body));
+				filmHere().then((kept) => {
+					if (kept && key === wanted && body.isConnected) body.insertBefore(filmRow(kept.film, filmNote(kept.live)), body.querySelector(".cp-help"));
+				});
 				pairWait();
 				return;
 			}
@@ -80469,12 +80479,12 @@ function setupCodePractice() {
 		return ended;
 	}
 	/** Recording turned off: the film ends there and is shown at once, and the coach goes over it if the code was completed.
-	*  With nothing worth a film recorded, the panel stays as it was. */
-	function stopRecording() {
+	*  or they asked for it (`goOver`). With nothing worth a film recorded, the panel stays as it was. */
+	function stopRecording(goOver = false) {
 		const ended = filmingOff();
 		const kept = !!ended && worthKeeping(ended);
 		closeFilm().then(() => openFilmPanel(kept || !film.el.hidden, ended?.id)).then(() => {
-			if (kept && ended.done && !soloOn()) film.review(ended);
+			if (kept && (goOver || ended.done) && !soloOn()) film.review(ended);
 		});
 	}
 	function openFilmPanel(on, id) {
@@ -80519,12 +80529,13 @@ function setupCodePractice() {
 	/** Recording shows from the moment it is turned on, typed or not: on the tab, and as a badge in the status bar whose × turns it off. */
 	function paintFilm() {
 		filmTab.classList.toggle("recording", !!prefs.film);
-		if (prefs.film) report.querySelectorAll(".cp-film-offer").forEach((o) => o.remove());
+		if (prefs.film) report.querySelectorAll(".cp-film-offer:not(.cp-film-back)").forEach((o) => o.remove());
+		report.querySelectorAll(".cp-film-stop").forEach(paintFilmButton);
 		setModes("film", prefs.film ? [{
 			icon: "🔴",
 			label: "Recording film",
 			title: "Game Film: your Type along session is being recorded, in this browser. Press its dot or × to stop",
-			end: stopRecording,
+			end: () => stopRecording(),
 			dot: "Stop recording and open the film",
 			info: filmInfo,
 			press: () => {
@@ -80532,6 +80543,43 @@ function setupCodePractice() {
 				openFilmPanel(true, recorder?.film.id);
 			}
 		}] : []);
+	}
+	const recordingIs = (id) => !!recorder && recorder.film.id === id;
+	function paintFilmButton(b) {
+		const live = recordingIs(b.dataset.film);
+		b.classList.toggle("recording", live);
+		b.textContent = live ? "Stop and go over it with the coach" : "🎬 Go over it with the coach";
+	}
+	/** Stops this film's recording, if it goes on, and opens it; the coach goes over it, unless that is done already. */
+	function filmButton(of) {
+		const b = el("button", "cp-help-btn cp-film-stop");
+		b.type = "button";
+		b.dataset.film = of.id;
+		b.addEventListener("click", () => {
+			if (recordingIs(of.id)) stopRecording(true);
+			else openFilmPanel(true, of.id).then(async () => {
+				const now = (await filmStore.list(filmBlock())).find((f) => f.id === of.id);
+				if (now && !now.review && !soloOn()) film.review(now);
+			});
+		});
+		paintFilmButton(b);
+		return b;
+	}
+	/** This block's film: the one being recorded, else the latest kept. */
+	async function filmHere() {
+		const at = key;
+		await filmReady;
+		const live = recorder?.film, last = live ?? (await filmStore.list(filmBlock()))[0];
+		return key === at && last && worthKeeping(last) ? {
+			film: last,
+			live: !!live
+		} : null;
+	}
+	const filmNote = (live) => live ? "Your game film is still recording." : "There is a game film of you writing it.";
+	function filmRow(of, note = "") {
+		const row = el("div", "cp-film-offer cp-film-back");
+		row.append(...note ? [note] : [], filmButton(of));
+		return row;
 	}
 	/** Told over the badge: the recording as it stands. */
 	function filmInfo() {
@@ -80681,15 +80729,9 @@ function setupCodePractice() {
 		clearTimeout(stopOffer);
 		stopOffer = window.setTimeout(() => {
 			if (recorder !== now) return;
-			const body = el("div", "cp-assist cp-assist-close"), go = el("button", "cp-help-btn");
+			const body = el("div", "cp-assist cp-assist-close");
 			body.textContent = "The code is complete, and your game film is still recording. ";
-			go.type = "button";
-			go.textContent = "🎬 Stop and go over it with the coach";
-			go.addEventListener("click", () => {
-				if (recorder === now) stopRecording();
-				else openFilmPanel(true, now.film.id);
-			});
-			body.append(go);
+			body.append(filmButton(now.film));
 			message("assistant", body);
 		}, 2500);
 	}

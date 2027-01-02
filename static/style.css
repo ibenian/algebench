@@ -8608,6 +8608,9 @@ summary > .live-json { margin-left: 6px; vertical-align: middle; }
 .cp-film-tools { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; } .cp-film-tools[hidden] { display: none; }
 .cp-tab:is(.fresh, .recording)::after { content: ''; display: inline-block; width: 6px; height: 6px; margin-left: 5px; border-radius: 50%; vertical-align: middle; background: var(--accent-color); }
 .cp-tab.recording::after { background: #ff5a4e; }
+.cp-film-stop.recording::before { content: ''; display: inline-block; width: .6em; height: .6em; margin-right: .5em; border-radius: 50%; vertical-align: .05em; background: #ff5a4e; animation: cp-film-live 1.4s ease-in-out infinite; }
+@keyframes cp-film-live { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .cp-film-stop.recording::before { animation: none; } }
 .cp-report-grip { box-sizing: border-box; min-height: 33px; }
 .cp-report-grip .cp-film-record { min-height: 20px; padding: 0 9px; margin-left: auto; }
 /* The narrow panel has no room for it; the status bar's badge tells the time too. */
