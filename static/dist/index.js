@@ -74207,9 +74207,8 @@ var FOCUS_KEYS = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘⇧Enter" : "C
 /** Where attempts were kept before IndexedDB: read to move them, emptied as they go. */
 var LEGACY_KEY = "algebench-code-practice";
 var VIEW_KEY = "algebench-code-practice-view";
-/** Help me's choices kept behind "…": the everyday ones (fix, next step, compare, pair) show at once. */
+/** Help me's choices kept behind "…": the everyday ones (fix, walk through, next step, compare, pair) show at once. */
 var MORE_CHOICES = /* @__PURE__ */ new Set([
-	"narrate",
 	"dryrun",
 	"complexity",
 	"section",
@@ -74224,6 +74223,8 @@ var MORE_CHOICES = /* @__PURE__ */ new Set([
 	"debug",
 	"hunt"
 ]);
+/** The walk through the learner's code, on Help me's row and on pairing's: its words and its tooltip. */
+var WALK_CHOICE = ["Walk me through this code", "I go through your code piece by piece and explain it, pointing out what is wrong and where something is missing, with ideas for it. I type nothing: only what you selected, if you selected some"];
 /** What the Fun fact preset asks of the assistant, and what the chat shows as the learner's message. */
 var FUN_FACT_ASKED = "Tell me a fun fact about this algorithm.";
 var FUN_FACT_REQUEST = `${FUN_FACT_ASKED} One fact: where it came from, a surprising place it is used, or a quirk of how it works. Only what you are sure is true: no dates, names or numbers you are unsure of, and don't overstate (the idea behind something is not its exact code). Explain it on the code where it fits, and type nothing in my editor.`;
@@ -76575,6 +76576,7 @@ function setupCodePractice() {
 		placeBulb();
 	}, HINT_TICK_MS);
 	input.addEventListener("input", placeBulb);
+	input.addEventListener("input", refreshHelp);
 	const micro = createMicrofeedback({
 		stack,
 		editor,
@@ -77991,6 +77993,7 @@ function setupCodePractice() {
 		if (comparing) return compareAsk();
 		if (alternating) return alternativesAsk();
 		const row = el("div", "cp-help");
+		row.dataset.code = input.value.trim() ? "some" : "none";
 		const compareChoice = () => {
 			const b = el("button", "cp-help-btn");
 			b.type = "button";
@@ -78106,7 +78109,10 @@ function setupCodePractice() {
 			line("hint", "Give me a hint", "A hint for the line you are on, not the code");
 			line("finish", "Finish this line", "I finish the line you are on (it counts as AI-typed), then start the next");
 			line("fix", "Fix it", "I fix what is wrong in your code, deleting what doesn't belong, and write nothing new. We keep pairing");
-			if (input.value.trim()) row.append(compareChoice());
+			if (input.value.trim()) {
+				line("narrate", WALK_CHOICE[0], WALK_CHOICE[1]);
+				row.append(compareChoice());
+			}
 			return row;
 		}
 		const focus = focusNow();
@@ -78117,11 +78123,7 @@ function setupCodePractice() {
 					"Fix errors",
 					"I fix only what is wrong in what you typed, and write nothing new"
 				],
-				[
-					"narrate",
-					"Walk me through it",
-					"I select your code piece by piece and explain it, typing nothing: only what you selected, if you selected some"
-				],
+				["narrate", ...WALK_CHOICE],
 				[
 					"dryrun",
 					"Dry run",
@@ -78203,7 +78205,7 @@ function setupCodePractice() {
 		const more = el("button", "cp-help-btn cp-help-more");
 		more.type = "button";
 		more.textContent = "…";
-		more.title = "More: walk through, dry run, complexity, finish or write it all, questions, quiz, fun fact, mnemonic, what to improve, think it through, a bug for you to find, a bug of yours for me to debug, you be the candidate";
+		more.title = "More: dry run, complexity, finish or write it all, questions, quiz, fun fact, mnemonic, what to improve, think it through, a bug for you to find, a bug of yours for me to debug, you be the candidate";
 		more.addEventListener("click", () => {
 			extra.forEach((b) => {
 				b.hidden = false;
@@ -78270,6 +78272,13 @@ function setupCodePractice() {
 		b.addEventListener("click", startFilming);
 		row.append(b, why);
 		return row;
+	}
+	/** Some choices are about what is typed: the row offered on an empty editor gets them with the first code, and the
+	*  other way round. Words begun in its box stay as they are. */
+	function refreshHelp() {
+		const row = report.querySelector(".cp-help[data-code]");
+		if (!row || assisting || row.dataset.code === (input.value.trim() ? "some" : "none") || row.querySelector(".cp-help-input")?.value) return;
+		row.replaceWith(helpChoices());
 	}
 	function offerHelp(msg) {
 		report.querySelectorAll(".cp-help").forEach((h) => h.remove());
@@ -79385,7 +79394,8 @@ function setupCodePractice() {
 			"hint",
 			"finish",
 			"ask",
-			"fix"
+			"fix",
+			"narrate"
 		].includes(scope)) pairing = false;
 		modesChanged();
 		const candidateStart = scope === "candidate" && !candidate;

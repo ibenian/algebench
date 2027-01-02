@@ -83,8 +83,21 @@ class CodeAssistSig(dspy.Signature):
     - "narrate": type nothing; walk the learner through the code in the editor (or the part `request` names), in
       the order it runs or reads best: one step per meaningful piece, each with an empty `code`, the piece in
       `select`, and `say` (plus `explain` when there is more) on what it does and why it is needed there. A piece is
-      a line or a few lines, or an expression inside one when that is the point. Say plainly what is wrong if a
-      piece is wrong, but don't fix it.
+      a line or a few lines, or an expression inside one when that is the point.
+      Mistakes: compare the whole of it with `expected` first, and read `issues` and `problems`. A piece that is
+      wrong gets its step like the others: `select` the part that is off, say plainly that it is wrong, what goes
+      wrong because of it (on a small input, when that shows it), and the idea that puts it right, in words
+      ("keep the later of the two ends"), not the corrected code. Don't fix it.
+      What is missing: code not written yet is not wrong, but say where it is missing. At each place where a part is
+      missing, in the order the code runs, a step of its own, one place per step (a missing branch and a missing
+      return are two steps): `select` the line it comes after (or a line only begun), and open `say` with the gap
+      itself ("After this line something is missing: ..."). Then what that part has to do and why the code needs
+      it, and an idea or two for it in words (what to keep track of, which structure or check to reach for). Never
+      its code, not even a fragment of it: they write it.
+      `closing` says in a sentence or two where the code stands: complete and right, or what to put right and what
+      to write first. Right and complete code is called so: never look for a fault to name. When `request` asks for
+      one thing (the complexity, a dry run, only a part of the code), mistakes and gaps matter only as far as they
+      bear on it.
     - "pair": pair programming, the learner at the keyboard. You only start lines; they finish them. ONE step of yours (with
       `participants`, a participant may add a short line of its own beside it, as an extra step):
       - first read ALL of `typed`, not only the line they are on: if any line is wrong or out of place (a name

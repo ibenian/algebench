@@ -129,8 +129,10 @@ interface AssistPlan { plan: string; steps: {say: string; code: string; derivati
     animate?: string; _anim?: Promise<{plan: Plan | null; reason?: string}>;
     /** Who says it: an invited participant's id (participants.ts); empty or absent, the assistant. */
     speaker?: string}[]; closing: string; needs_fix?: boolean }
-/** Help me's choices kept behind "…": the everyday ones (fix, next step, compare, pair) show at once. */
-const MORE_CHOICES = new Set<AssistScope>(['narrate', 'dryrun', 'complexity', 'section', 'all', 'quiz', 'series', 'funfact', 'mnemonic', 'improve', 'candidate', 'think', 'debug', 'hunt']);
+/** Help me's choices kept behind "…": the everyday ones (fix, walk through, next step, compare, pair) show at once. */
+const MORE_CHOICES = new Set<AssistScope>(['dryrun', 'complexity', 'section', 'all', 'quiz', 'series', 'funfact', 'mnemonic', 'improve', 'candidate', 'think', 'debug', 'hunt']);
+/** The walk through the learner's code, on Help me's row and on pairing's: its words and its tooltip. */
+const WALK_CHOICE: [string, string] = ['Walk me through this code', 'I go through your code piece by piece and explain it, pointing out what is wrong and where something is missing, with ideas for it. I type nothing: only what you selected, if you selected some'];
 /** What the Fun fact preset asks of the assistant, and what the chat shows as the learner's message. */
 const FUN_FACT_ASKED = 'Tell me a fun fact about this algorithm.';
 const FUN_FACT_REQUEST = `${FUN_FACT_ASKED} One fact: where it came from, a surprising place it is used, or a quirk of how it works. Only what you are sure is true: no dates, names or numbers you are unsure of, and don't overstate (the idea behind something is not its exact code). Explain it on the code where it fits, and type nothing in my editor.`;
@@ -1839,7 +1841,7 @@ export function setupCodePractice(): void {
         else if (due === 'show') showHint();
         placeBulb();
     }, HINT_TICK_MS);
-    input.addEventListener('input', placeBulb);
+    input.addEventListener('input', placeBulb);input.addEventListener('input', refreshHelp);
     // The agent's whiteboard over the code: in focus mode with the presenter on, on its turn (code-canvas.ts).
     const micro = createMicrofeedback({stack, editor, rowAt: k => paint.children[k] as HTMLElement | undefined, charWidth: () => { measure();return charWidth; },
         text: () => input.value, sound: () => speakOn()});
@@ -2719,7 +2721,7 @@ export function setupCodePractice(): void {
     function helpChoices(): HTMLElement {
         if (comparing) return compareAsk();
         if (alternating) return alternativesAsk();
-        const row = el('div', 'cp-help');
+        const row = el('div', 'cp-help');row.dataset.code = input.value.trim() ? 'some' : 'none';
         // Compare is its own turn, not a scope of the assistant's: the same as the toolbar's button.
         const compareChoice = () => {
             const b = el('button', 'cp-help-btn');b.type = 'button';b.textContent = 'Compare with the original';
@@ -2802,7 +2804,7 @@ export function setupCodePractice(): void {
             line('hint', 'Give me a hint', 'A hint for the line you are on, not the code');
             line('finish', 'Finish this line', 'I finish the line you are on (it counts as AI-typed), then start the next');
             line('fix', 'Fix it', 'I fix what is wrong in your code, deleting what doesn\'t belong, and write nothing new. We keep pairing');
-            if (input.value.trim()) row.append(compareChoice());
+            if (input.value.trim()) { line('narrate', WALK_CHOICE[0], WALK_CHOICE[1]);row.append(compareChoice()); }
             // Pairing ends from its badge in the status bar (its ×), as every mode does.
             return row;
         }
@@ -2810,7 +2812,7 @@ export function setupCodePractice(): void {
         const choices: [AssistScope, string, string][] = [
             // Only what is typed is fixed: nothing is written ahead.
             ...(input.value.trim() ? [['fix', 'Fix errors', 'I fix only what is wrong in what you typed, and write nothing new'],
-                ['narrate', 'Walk me through it', 'I select your code piece by piece and explain it, typing nothing: only what you selected, if you selected some'],
+                ['narrate', ...WALK_CHOICE],
                 ['dryrun', 'Dry run', 'I execute your code by hand on a small input, step by step, noting the values on the lines as they change, typing nothing: only what you selected, if you selected some'],
                 ['complexity', 'Reason through complexity', 'I work out the runtime and space complexity on your code, pointing at what sets each cost, typing nothing: only what you selected, if you selected some']] as [AssistScope, string, string][] : []),
             ['next', 'Next step', 'I take the keyboard for the next logical piece, then hand it back'],
@@ -2830,7 +2832,7 @@ export function setupCodePractice(): void {
         // The everyday choices show; the rest wait behind "…", which opens them in place.
         const extra: HTMLButtonElement[] = [];
         const more = el('button', 'cp-help-btn cp-help-more');more.type = 'button';more.textContent = '…';
-        more.title = 'More: walk through, dry run, complexity, finish or write it all, questions, quiz, fun fact, mnemonic, what to improve, think it through, a bug for you to find, a bug of yours for me to debug, you be the candidate';
+        more.title = 'More: dry run, complexity, finish or write it all, questions, quiz, fun fact, mnemonic, what to improve, think it through, a bug for you to find, a bug of yours for me to debug, you be the candidate';
         more.addEventListener('click', () => { extra.forEach(b => { b.hidden = false; });more.remove(); });
         // Code it stopped partway on this block: carrying it on is the first choice.
         const paused = codeItAt && codeItAt.key === key ? findDerivation(lessonCode(), codeItAt.id) : null;
@@ -2876,6 +2878,13 @@ export function setupCodePractice(): void {
         b.addEventListener('click', startFilming);
         row.append(b, why);
         return row;
+    }
+    /** Some choices are about what is typed: the row offered on an empty editor gets them with the first code, and the
+     *  other way round. Words begun in its box stay as they are. */
+    function refreshHelp() {
+        const row = report.querySelector<HTMLElement>('.cp-help[data-code]');
+        if (!row || assisting || row.dataset.code === (input.value.trim() ? 'some' : 'none') || row.querySelector<HTMLInputElement>('.cp-help-input')?.value) return;
+        row.replaceWith(helpChoices());
     }
     function offerHelp(msg: HTMLElement) {
         report.querySelectorAll('.cp-help').forEach(h => h.remove());
@@ -3641,10 +3650,10 @@ export function setupCodePractice(): void {
         const improve = scope === 'improve';
         if (improve) { scope = 'ask';request = [IMPROVE_ASKED, request].filter(Boolean).join('\n'); }
         // Quiz me starts a series; any other choice ends one (the series' own next question and its grading go on).
-        // Pair with me starts pairing; a question, a hint, a fix or finishing a line keep it; anything else ends it.
+        // Pair with me starts pairing; a question, a hint, a fix, a walk through the code or finishing a line keep it; anything else ends it.
         const pairStart = scope === 'pairing', userCaret = input.selectionStart;userCaretAt = userCaret;resumeAt = -1;
         if (pairStart) { pairing = true;modesChanged();pairNudged = -1;scope = 'pair';pairStarted.clear();pairBase = new Set(score.lines.filter(l => l.similarity === 1).map(l => l.line));pairBaseOther = exactOther(); }
-        else if (!['pair', 'hint', 'finish', 'ask', 'fix'].includes(scope)) pairing = false;modesChanged();
+        else if (!['pair', 'hint', 'finish', 'ask', 'fix', 'narrate'].includes(scope)) pairing = false;modesChanged();
         // The candidate's turns keep the interview going; any other choice ends it.
         const candidateStart = scope === 'candidate' && !candidate;
         candidate = scope === 'candidate';modesChanged();
